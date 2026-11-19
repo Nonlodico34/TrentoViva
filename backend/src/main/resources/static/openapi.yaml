@@ -59,7 +59,7 @@ components:
 
     SpaceCategory:
       type: string
-      enum: [RETAIL, ART_GALLERY, FOOD_BEVERAGE, WORKSHOP, OFFICE_SHOWROOM, OTHER]
+      enum: [C1, C2, C3, A10]
 
     SpaceStatus:
       type: string

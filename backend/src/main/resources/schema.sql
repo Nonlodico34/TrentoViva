@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS spaces (
     area_sqm REAL NOT NULL CHECK (area_sqm > 0),
     daily_price REAL NOT NULL CHECK (daily_price > 0),
     category TEXT NOT NULL
-        CHECK (category IN ('RETAIL', 'ART_GALLERY', 'FOOD_BEVERAGE', 'WORKSHOP', 'OFFICE_SHOWROOM', 'OTHER')),
+        CHECK (category IN ('C1', 'C2', 'C3', 'A10')),
     status TEXT NOT NULL DEFAULT 'PENDING_VALIDATION'
         CHECK (status IN ('PENDING_VALIDATION', 'FREE', 'REJECTED', 'SUSPENDED')),
     rejection_reason TEXT,
