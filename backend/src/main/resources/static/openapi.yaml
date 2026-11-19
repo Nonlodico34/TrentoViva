@@ -1,0 +1,1277 @@
+openapi: 3.0.3
+info:
+  title: Trento Viva API
+  version: 1.0.0
+  description: REST API specification for Trento Viva urban regeneration platform.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Auth
+    description: Authentication and session management
+  - name: Users
+    description: User profile and GDPR operations
+  - name: Spaces
+    description: Commercial spaces management and search
+  - name: Admin
+    description: Back-office space validation
+  - name: Bookings
+    description: Flash lease quotes, bookings, contracts and cancellations
+  - name: Payments
+    description: Stripe payment intents and webhooks
+  - name: Events
+    description: Active pop-up stores, public events and favorites
+  - name: Reviews
+    description: Bidirectional role-based reviews
+  - name: Reports & Analytics
+    description: Landlord tax incentives and Municipality dashboard
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [timestamp, status, error, message]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          example: 400
+        error:
+          type: string
+          example: BAD_REQUEST
+        message:
+          type: string
+          example: Invalid input parameters
+
+    UserRole:
+      type: string
+      enum: [CITIZEN, CREATOR, LANDLORD, ADMIN, PUBLIC_ENTITY]
+
+    SpaceCategory:
+      type: string
+      enum: [RETAIL, ART_GALLERY, FOOD_BEVERAGE, WORKSHOP, OFFICE_SHOWROOM, OTHER]
+
+    SpaceStatus:
+      type: string
+      enum: [PENDING_VALIDATION, FREE, REJECTED, SUSPENDED]
+
+    BookingStatus:
+      type: string
+      enum: [PENDING_PAYMENT, CONTRACT_ACCEPTED, PAID, COMPLETED, CANCELLED, REFUNDED]
+
+    EventCategory:
+      type: string
+      enum: [POPUP_SHOP, EXHIBITION, WORKSHOP, TASTING, SOCIAL_EVENT, OTHER]
+
+    RegisterRequest:
+      type: object
+      required: [email, password, role, fullName]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        role:
+          $ref: '#/components/schemas/UserRole'
+        fullName:
+          type: string
+        phone:
+          type: string
+        taxCodeOrVat:
+          type: string
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserProfile'
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        fullName:
+          type: string
+        phone:
+          type: string
+        bio:
+          type: string
+        avatarUrl:
+          type: string
+        taxCodeOrVat:
+          type: string
+
+    PublicUserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        fullName:
+          type: string
+        avatarUrl:
+          type: string
+        bio:
+          type: string
+        averageRating:
+          type: number
+          format: float
+        reviewsCount:
+          type: integer
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        phone:
+          type: string
+        bio:
+          type: string
+        avatarUrl:
+          type: string
+        taxCodeOrVat:
+          type: string
+
+    SpaceRequest:
+      type: object
+      required: [title, description, address, latitude, longitude, areaSqm, dailyPrice, category]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        address:
+          type: string
+        neighborhood:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        areaSqm:
+          type: number
+          format: double
+        dailyPrice:
+          type: number
+          format: double
+        category:
+          $ref: '#/components/schemas/SpaceCategory'
+
+    SpaceResponse:
+      allOf:
+        - $ref: '#/components/schemas/SpaceRequest'
+        - type: object
+          properties:
+            id:
+              type: integer
+            landlordId:
+              type: integer
+            status:
+              $ref: '#/components/schemas/SpaceStatus'
+            rejectionReason:
+              type: string
+              nullable: true
+            media:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  mediaType:
+                    type: string
+                    enum: [PHOTO, FLOORPLAN_DOC]
+                  fileUrl:
+                    type: string
+            averageRating:
+              type: number
+              format: float
+
+    ValidationRequest:
+      type: object
+      required: [approved]
+      properties:
+        approved:
+          type: boolean
+        rejectionReason:
+          type: string
+          description: Required if approved is false
+
+    BookingQuoteRequest:
+      type: object
+      required: [spaceId, startDate, endDate]
+      properties:
+        spaceId:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+
+    BookingQuoteResponse:
+      type: object
+      properties:
+        available:
+          type: boolean
+        totalDays:
+          type: integer
+        baseAmount:
+          type: number
+          format: double
+        creatorFee:
+          type: number
+          format: double
+          description: 10% platform fee charged to Creator
+        landlordFee:
+          type: number
+          format: double
+          description: 5% platform fee retained from Landlord
+        totalChargedAmount:
+          type: number
+          format: double
+        landlordNetPayout:
+          type: number
+          format: double
+
+    BookingResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        spaceId:
+          type: integer
+        creatorId:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        totalDays:
+          type: integer
+        totalChargedAmount:
+          type: number
+          format: double
+        landlordNetPayout:
+          type: number
+          format: double
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        canReview:
+          type: boolean
+
+    ContractAcceptRequest:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+        otpCode:
+          type: string
+
+    EventRequest:
+      type: object
+      required: [bookingId, title, description, category, openingHours]
+      properties:
+        bookingId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          $ref: '#/components/schemas/EventCategory'
+        openingHours:
+          type: string
+          example: "10:00 - 20:00"
+        coverImageUrl:
+          type: string
+
+    EventResponse:
+      allOf:
+        - $ref: '#/components/schemas/EventRequest'
+        - type: object
+          properties:
+            id:
+              type: integer
+            spaceId:
+              type: integer
+            address:
+              type: string
+            latitude:
+              type: number
+              format: double
+            longitude:
+              type: number
+              format: double
+            startDate:
+              type: string
+              format: date
+            endDate:
+              type: string
+              format: date
+            isActive:
+              type: boolean
+
+    ReviewRequest:
+      type: object
+      required: [rating, isPublic]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        isPublic:
+          type: boolean
+
+    ReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        bookingId:
+          type: integer
+        authorId:
+          type: integer
+        authorName:
+          type: string
+        authorRole:
+          type: string
+          enum: [CREATOR, LANDLORD]
+        targetUserId:
+          type: integer
+        spaceId:
+          type: integer
+        spaceTitle:
+          type: string
+        rating:
+          type: integer
+        comment:
+          type: string
+        isPublic:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+paths:
+  # 1. Authentication & Users
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error or email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid credentials
+
+  /api/auth/oauth/google:
+    post:
+      tags: [Auth]
+      summary: Authenticate via Google OAuth token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken:
+                  type: string
+                role:
+                  $ref: '#/components/schemas/UserRole'
+      responses:
+        '200':
+          description: Authenticated via Google
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Invalidate current session
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Logged out
+
+  /api/users/me:
+    get:
+      tags: [Users]
+      summary: Get authenticated user profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+    put:
+      tags: [Users]
+      summary: Update authenticated user profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+    delete:
+      tags: [Users]
+      summary: Delete account and anonymize historical data (GDPR)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Account deleted and anonymized
+
+  /api/users/{id}:
+    get:
+      tags: [Users]
+      summary: Get public user profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Public profile info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicUserProfile'
+        '404':
+          description: User not found
+
+  # 2. Spaces & Validation
+  /api/spaces:
+    get:
+      tags: [Spaces]
+      summary: List validated spaces with optional filters
+      parameters:
+        - name: minArea
+          in: query
+          schema:
+            type: number
+        - name: maxArea
+          in: query
+          schema:
+            type: number
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/SpaceCategory'
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Filtered list of available spaces
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SpaceResponse'
+    post:
+      tags: [Spaces]
+      summary: Create a new commercial space (Landlord)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpaceRequest'
+      responses:
+        '201':
+          description: Space created in PENDING_VALIDATION status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceResponse'
+
+  /api/spaces/{id}:
+    get:
+      tags: [Spaces]
+      summary: Get full space details, booked ranges and rating summary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Space details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceResponse'
+    put:
+      tags: [Spaces]
+      summary: Update space details or suspend/reactivate (Landlord)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpaceRequest'
+      responses:
+        '200':
+          description: Space updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceResponse'
+    delete:
+      tags: [Spaces]
+      summary: Delete a space listing (Landlord)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Space deleted
+
+  /api/spaces/{id}/media:
+    post:
+      tags: [Spaces]
+      summary: Upload photos (max 5, 2MB limit) and floorplan documents
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mediaType]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                mediaType:
+                  type: string
+                  enum: [PHOTO, FLOORPLAN_DOC]
+      responses:
+        '201':
+          description: Media uploaded
+
+  /api/admin/spaces/pending:
+    get:
+      tags: [Admin]
+      summary: Get queue of spaces awaiting validation
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of pending spaces
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SpaceResponse'
+
+  /api/admin/spaces/{id}/validate:
+    patch:
+      tags: [Admin]
+      summary: Approve (FREE) or reject (with reason) a space
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidationRequest'
+      responses:
+        '200':
+          description: Space status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceResponse'
+
+  # 3. Bookings, Contracts & Payments
+  /api/bookings/quote:
+    post:
+      tags: [Bookings]
+      summary: Check date availability and calculate split-fee quote
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingQuoteRequest'
+      responses:
+        '200':
+          description: Quote calculated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingQuoteResponse'
+        '409':
+          description: Selected dates overlap with an existing booking
+
+  /api/bookings:
+    post:
+      tags: [Bookings]
+      summary: Create booking in PENDING_PAYMENT and generate contract draft
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingQuoteRequest'
+      responses:
+        '201':
+          description: Booking created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '409':
+          description: Date conflict (double booking prevented)
+
+  /api/bookings/{id}/contract/preview:
+    get:
+      tags: [Bookings]
+      summary: Get pre-filled contract text for reading
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Pre-filled contract content
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bookingId:
+                    type: integer
+                  contractText:
+                    type: string
+                  isAccepted:
+                    type: boolean
+
+  /api/bookings/{id}/contract/accept:
+    post:
+      tags: [Bookings]
+      summary: Record contractual checkbox acceptance (timestamp, IP, userId)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractAcceptRequest'
+      responses:
+        '200':
+          description: Contract accepted
+
+  /api/payments/stripe/create-intent:
+    post:
+      tags: [Payments]
+      summary: Create Stripe PaymentIntent and return client_secret
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingId]
+              properties:
+                bookingId:
+                  type: integer
+      responses:
+        '200':
+          description: Stripe client secret created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clientSecret:
+                    type: string
+                  paymentIntentId:
+                    type: string
+
+  /api/payments/stripe/webhook:
+    post:
+      tags: [Payments]
+      summary: Receive asynchronous Stripe webhook events
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Webhook processed
+
+  /api/bookings/me:
+    get:
+      tags: [Bookings]
+      summary: List bookings made (Creator) or received (Landlord)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of user bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BookingResponse'
+
+  /api/bookings/{id}:
+    get:
+      tags: [Bookings]
+      summary: Get single booking details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Booking details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+
+  /api/bookings/{id}/documents:
+    get:
+      tags: [Bookings]
+      summary: Download signed contract PDF and payment receipt
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: PDF document stream
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+  /api/bookings/{id}/cancel:
+    post:
+      tags: [Bookings]
+      summary: Cancel booking and handle Stripe refund if applicable
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Booking cancelled
+
+  # 4. Events / Pop-up Stores & Favorites
+  /api/events:
+    get:
+      tags: [Events]
+      summary: List active pop-up stores and events on the map (public/guest access)
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/EventCategory'
+      responses:
+        '200':
+          description: Active events list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+    post:
+      tags: [Events]
+      summary: Publish pop-up store card linked to a PAID booking (Creator)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventRequest'
+      responses:
+        '201':
+          description: Event published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+
+  /api/events/{id}:
+    get:
+      tags: [Events]
+      summary: Get public details of a single pop-up store
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Event details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+    put:
+      tags: [Events]
+      summary: Update description or opening hours of active pop-up store (Creator)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventRequest'
+      responses:
+        '200':
+          description: Event updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+
+  /api/events/recommended:
+    get:
+      tags: [Events]
+      summary: Get personalized event suggestions based on Citizen favorites
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Recommended events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+
+  /api/users/me/favorites/{eventId}:
+    post:
+      tags: [Events]
+      summary: Add an event to user favorites
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Added to favorites
+    delete:
+      tags: [Events]
+      summary: Remove an event from user favorites
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Removed from favorites
+
+  # 5. Reviews
+  /api/bookings/{id}/reviews:
+    post:
+      tags: [Reviews]
+      summary: Submit review after booking completion (role inferred from JWT)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+      responses:
+        '201':
+          description: Review submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewResponse'
+
+  /api/spaces/{id}/reviews:
+    get:
+      tags: [Reviews]
+      summary: List reviews for a space (private reviews filtered unless requester is involved)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Space reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewResponse'
+
+  /api/users/{id}/reviews/given:
+    get:
+      tags: [Reviews]
+      summary: List reviews written by a user with role context
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Given reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewResponse'
+
+  /api/users/{id}/reviews/received:
+    get:
+      tags: [Reviews]
+      summary: List reviews received by a user with role context
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Received reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewResponse'
+
+  # 6. Reports & Municipality Analytics
+  /api/reports/tax-incentives:
+    get:
+      tags: [Reports & Analytics]
+      summary: Download certified PDF of annual reactivation days for IMU/TARI tax relief (Landlord)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: year
+          in: query
+          required: true
+          schema:
+            type: integer
+            example: 2026
+      responses:
+        '200':
+          description: Certified PDF report
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+  /api/analytics/dashboard:
+    get:
+      tags: [Reports & Analytics]
+      summary: Get anonymized aggregated KPIs for Municipality
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Aggregated KPIs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reactivatedSpacesCount:
+                    type: integer
+                  totalBookings:
+                    type: integer
+                  totalReactivatedDays:
+                    type: integer
+                  monthlyTrend:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month:
+                          type: string
+                        bookingsCount:
+                          type: integer
+
+  /api/analytics/heatmap:
+    get:
+      tags: [Reports & Analytics]
+      summary: Get aggregated geographic activation data for Trento heatmap
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Heatmap points
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    neighborhood:
+                      type: string
+                    latitude:
+                      type: number
+                      format: double
+                    longitude:
+                      type: number
+                      format: double
+                    weight:
+                      type: integer
+
+  /api/analytics/export:
+    get:
+      tags: [Reports & Analytics]
+      summary: Export aggregated statistics in CSV format (Municipality)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
