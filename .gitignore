@@ -1,0 +1,22 @@
+﻿# Ignore the following directory and its contents
+/ignored
+
+# Java / Maven
+backend/target/
+*.jar
+*.war
+
+# Node / React
+frontend/node_modules/
+frontend/dist/
+
+# SQLite
+*.db
+*.sqlite
+
+# IDEs & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
