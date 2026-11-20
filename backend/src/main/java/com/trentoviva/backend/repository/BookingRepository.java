@@ -1,0 +1,212 @@
+package com.trentoviva.backend.repository;
+
+import com.trentoviva.backend.model.Booking;
+import com.trentoviva.backend.model.BookingStatus;
+import com.trentoviva.backend.model.Contract;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public class BookingRepository {
+
+    private final JdbcTemplate jdbc;
+
+    public BookingRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private final RowMapper<Booking> bookingMapper = (rs, rowNum) -> {
+        Booking b = new Booking();
+        b.setId(rs.getLong("id"));
+        b.setSpaceId(rs.getLong("space_id"));
+        b.setCreatorId(rs.getLong("creator_id"));
+        b.setStartDate(rs.getString("start_date"));
+        b.setEndDate(rs.getString("end_date"));
+        b.setTotalDays(rs.getInt("total_days"));
+        b.setBaseRentAmount(rs.getDouble("base_amount"));
+        b.setCreatorFeeAmount(rs.getDouble("creator_fee"));
+        b.setLandlordFeeAmount(rs.getDouble("landlord_fee"));
+        b.setTotalCreatorPaid(rs.getDouble("total_charged_amount"));
+        b.setNetLandlordPayout(rs.getDouble("landlord_net_payout"));
+        b.setStatus(BookingStatus.valueOf(rs.getString("status")));
+        b.setStripePaymentIntentId(rs.getString("stripe_payment_intent_id"));
+        b.setCancellationReason(rs.getString("cancellation_reason"));
+        b.setCreatedAt(rs.getString("created_at"));
+        b.setUpdatedAt(rs.getString("updated_at"));
+        return b;
+    };
+
+    private final RowMapper<Contract> contractMapper = (rs, rowNum) -> {
+        Contract c = new Contract();
+        c.setId(rs.getLong("id"));
+        c.setBookingId(rs.getLong("booking_id"));
+        c.setContractText(rs.getString("contract_text"));
+        c.setAcceptedByCreator(rs.getInt("is_accepted") == 1);
+        c.setAcceptedAt(rs.getString("accepted_at"));
+        c.setCreatorIpAddress(rs.getString("accepted_ip"));
+        return c;
+    };
+
+    public boolean existsOverlappingBooking(Long spaceId, String startDate, String endDate) {
+        String sql = """
+            SELECT COUNT(*) FROM bookings
+            WHERE space_id = ?
+              AND status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED', 'PAID')
+              AND start_date <= ?
+              AND end_date >= ?
+            """;
+        Integer count = jdbc.queryForObject(sql, Integer.class, spaceId, endDate, startDate);
+        return count != null && count > 0;
+    }
+
+    public Booking save(Booking b) {
+        String sql = """
+            INSERT INTO bookings (
+                space_id, creator_id, start_date, end_date, total_days,
+                base_amount, creator_fee, landlord_fee,
+                total_charged_amount, landlord_net_payout, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """;
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            ps.setLong(1, b.getSpaceId());
+            ps.setLong(2, b.getCreatorId());
+            ps.setString(3, b.getStartDate());
+            ps.setString(4, b.getEndDate());
+            ps.setInt(5, b.getTotalDays());
+            ps.setDouble(6, b.getBaseRentAmount());
+            ps.setDouble(7, b.getCreatorFeeAmount());
+            ps.setDouble(8, b.getLandlordFeeAmount());
+            ps.setDouble(9, b.getTotalCreatorPaid());
+            ps.setDouble(10, b.getNetLandlordPayout());
+            ps.setString(11, b.getStatus().name());
+            return ps;
+        }, keyHolder);
+
+        Number key = keyHolder.getKey();
+        if (key != null) {
+            b.setId(key.longValue());
+        }
+        return b;
+    }
+
+    public Contract saveContract(Contract c) {
+        String sql = """
+            INSERT INTO contracts (booking_id, contract_text, is_accepted)
+            VALUES (?, ?, 0)
+            """;
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            ps.setLong(1, c.getBookingId());
+            ps.setString(2, c.getContractText());
+            return ps;
+        }, keyHolder);
+
+        Number key = keyHolder.getKey();
+        if (key != null) {
+            c.setId(key.longValue());
+        }
+        return c;
+    }
+
+    public Optional<Booking> findById(Long id) {
+        markPastPaidBookingsCompleted();
+        return jdbc.query("SELECT * FROM bookings WHERE id = ?", bookingMapper, id)
+                .stream().findFirst();
+    }
+
+    public Optional<Booking> findByStripePaymentIntentId(String paymentIntentId) {
+        return jdbc.query("SELECT * FROM bookings WHERE stripe_payment_intent_id = ?", bookingMapper, paymentIntentId)
+                .stream().findFirst();
+    }
+
+    public List<Booking> findByCreatorId(Long creatorId) {
+        markPastPaidBookingsCompleted();
+        return jdbc.query(
+                "SELECT * FROM bookings WHERE creator_id = ? ORDER BY created_at DESC",
+                bookingMapper,
+                creatorId
+        );
+    }
+
+    public List<Booking> findByLandlordId(Long landlordId) {
+        markPastPaidBookingsCompleted();
+        String sql = """
+            SELECT b.* FROM bookings b
+            JOIN spaces s ON b.space_id = s.id
+            WHERE s.landlord_id = ?
+            ORDER BY b.created_at DESC
+            """;
+        return jdbc.query(sql, bookingMapper, landlordId);
+    }
+
+    public Optional<Contract> findContractByBookingId(Long bookingId) {
+        return jdbc.query("SELECT * FROM contracts WHERE booking_id = ?", contractMapper, bookingId)
+                .stream().findFirst();
+    }
+
+    public void acceptContract(Long bookingId, String ipAddress) {
+        jdbc.update("""
+            UPDATE contracts
+            SET is_accepted = 1,
+                accepted_at = datetime('now'),
+                accepted_ip = ?
+            WHERE booking_id = ?
+            """, ipAddress, bookingId);
+
+        jdbc.update("""
+            UPDATE bookings
+            SET status = 'CONTRACT_ACCEPTED',
+                updated_at = datetime('now')
+            WHERE id = ?
+            """, bookingId);
+    }
+
+    public void setPaymentIntent(Long bookingId, String paymentIntentId) {
+        jdbc.update("""
+            UPDATE bookings
+            SET stripe_payment_intent_id = ?,
+                updated_at = datetime('now')
+            WHERE id = ?
+            """, paymentIntentId, bookingId);
+    }
+
+    public void markAsPaid(Long bookingId) {
+        jdbc.update("""
+            UPDATE bookings
+            SET status = 'PAID',
+                updated_at = datetime('now')
+            WHERE id = ?
+            """, bookingId);
+    }
+
+    public void cancelBooking(Long bookingId, String reason) {
+        jdbc.update("""
+            UPDATE bookings
+            SET status = 'CANCELLED',
+                cancellation_reason = ?,
+                updated_at = datetime('now')
+            WHERE id = ?
+            """, reason, bookingId);
+    }
+
+    private void markPastPaidBookingsCompleted() {
+        jdbc.update("""
+            UPDATE bookings
+            SET status = 'COMPLETED',
+                updated_at = datetime('now')
+            WHERE status = 'PAID'
+              AND end_date < date('now')
+            """);
+    }
+}

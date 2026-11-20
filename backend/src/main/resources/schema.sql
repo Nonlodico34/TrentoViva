@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     landlord_net_payout REAL NOT NULL,
     status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT'
         CHECK (status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED', 'PAID', 'COMPLETED', 'CANCELLED', 'REFUNDED')),
+    stripe_payment_intent_id TEXT,
     expires_at TEXT,
     cancelled_at TEXT,
     cancellation_reason TEXT,

@@ -5,6 +5,5 @@ public enum BookingStatus {
     CONTRACT_ACCEPTED,
     PAID,
     COMPLETED,
-    CANCELLED,
-    REFUNDED
+    CANCELLED
 }
