@@ -19,19 +19,17 @@ public final class EventDtos {
     public record EventResponse(
             Long id,
             Long bookingId,
-            Long creatorId,
-            String creatorName,
             Long spaceId,
-            String spaceTitle,
-            String spaceAddress,
-            String neighborhood,
-            String startDate,
-            String endDate,
             String title,
             String description,
             EventCategory category,
             String openingHours,
             String coverImageUrl,
-            boolean active
+            String address,
+            double latitude,
+            double longitude,
+            String startDate,
+            String endDate,
+            boolean isActive
     ) {}
 }

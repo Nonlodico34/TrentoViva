@@ -4,7 +4,6 @@ import com.trentoviva.backend.dto.BookingDtos.CreatePaymentIntentRequest;
 import com.trentoviva.backend.dto.BookingDtos.PaymentIntentResponse;
 import com.trentoviva.backend.service.PaymentService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -27,7 +26,7 @@ public class PaymentController {
             @Valid @RequestBody CreatePaymentIntentRequest request
     ) {
         Long creatorId = (Long) auth.getPrincipal();
-        return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.createPaymentIntent(creatorId, request));
+        return ResponseEntity.ok(paymentService.createPaymentIntent(creatorId, request));
     }
 
     @PostMapping("/webhook")
@@ -36,3 +35,4 @@ public class PaymentController {
         return ResponseEntity.ok().build();
     }
 }
+

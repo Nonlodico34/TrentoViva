@@ -21,22 +21,32 @@ public class ReviewController {
         this.reviewService = reviewService;
     }
 
-    @PostMapping("/reviews")
+    @PostMapping("/bookings/{id}/reviews")
     public ResponseEntity<ReviewResponse> createReview(
+            @PathVariable Long id,
             Authentication auth,
             @Valid @RequestBody ReviewRequest request
     ) {
         Long authorId = (Long) auth.getPrincipal();
-        return ResponseEntity.status(HttpStatus.CREATED).body(reviewService.createReview(authorId, request));
-    }
-
-    @GetMapping("/users/{id}/reviews")
-    public ResponseEntity<List<ReviewResponse>> getUserReviews(@PathVariable Long id) {
-        return ResponseEntity.ok(reviewService.getUserReviews(id));
+        return ResponseEntity.status(HttpStatus.CREATED).body(reviewService.createReview(id, authorId, request));
     }
 
     @GetMapping("/spaces/{id}/reviews")
-    public ResponseEntity<List<ReviewResponse>> getSpaceReviews(@PathVariable Long id) {
-        return ResponseEntity.ok(reviewService.getSpaceReviews(id));
+    public ResponseEntity<List<ReviewResponse>> getSpaceReviews(
+            @PathVariable Long id,
+            Authentication auth
+    ) {
+        Long requesterId = (auth != null && auth.getPrincipal() instanceof Long uid) ? uid : null;
+        return ResponseEntity.ok(reviewService.getSpaceReviews(id, requesterId));
+    }
+
+    @GetMapping("/users/{id}/reviews/given")
+    public ResponseEntity<List<ReviewResponse>> getGivenReviews(@PathVariable Long id) {
+        return ResponseEntity.ok(reviewService.getGivenReviews(id));
+    }
+
+    @GetMapping("/users/{id}/reviews/received")
+    public ResponseEntity<List<ReviewResponse>> getReceivedReviews(@PathVariable Long id) {
+        return ResponseEntity.ok(reviewService.getReceivedReviews(id));
     }
 }

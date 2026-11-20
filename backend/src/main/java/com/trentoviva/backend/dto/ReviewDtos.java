@@ -9,10 +9,9 @@ public final class ReviewDtos {
     private ReviewDtos() {}
 
     public record ReviewRequest(
-            @NotNull Long bookingId,
             @NotNull @Min(1) @Max(5) Integer rating,
             String comment,
-            Boolean isPublic
+            @NotNull Boolean isPublic
     ) {}
 
     public record ReviewResponse(
@@ -20,9 +19,10 @@ public final class ReviewDtos {
             Long bookingId,
             Long authorId,
             String authorName,
+            UserRole authorRole,
             Long targetUserId,
             Long spaceId,
-            UserRole authorRole,
+            String spaceTitle,
             int rating,
             String comment,
             boolean isPublic,

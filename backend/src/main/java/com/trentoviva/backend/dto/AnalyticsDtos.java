@@ -5,39 +5,22 @@ import java.util.List;
 public final class AnalyticsDtos {
     private AnalyticsDtos() {}
 
-    public record NeighborhoodOccupancy(
-            String neighborhood,
-            int totalSpaces,
-            int activeSpaces,
-            int totalBookings,
-            double occupancyRate
-    ) {}
-
-    public record CategoryBreakdown(
-            String category,
-            int spacesCount,
-            int bookingsCount,
-            double grossVolumeEur
-    ) {}
-
     public record MonthlyTrend(
             String month,
-            int bookingsCount,
-            int eventsCount,
-            double grossVolumeEur
+            int bookingsCount
     ) {}
 
-    public record AnalyticsSummaryResponse(
-            int totalSpaces,
-            int freeSpaces,
-            int pendingSpaces,
+    public record DashboardResponse(
+            int reactivatedSpacesCount,
             int totalBookings,
-            int paidOrCompletedBookings,
-            int activeEvents,
-            double totalGrossVolumeEur,
-            double averageOccupancyRate,
-            List<NeighborhoodOccupancy> byNeighborhood,
-            List<CategoryBreakdown> byCategory,
-            List<MonthlyTrend> monthlyTrends
+            int totalReactivatedDays,
+            List<MonthlyTrend> monthlyTrend
+    ) {}
+
+    public record HeatmapPoint(
+            String neighborhood,
+            double latitude,
+            double longitude,
+            int weight
     ) {}
 }

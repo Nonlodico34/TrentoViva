@@ -26,7 +26,7 @@ public class AdminSpaceController {
         return ResponseEntity.ok(spaceService.listPendingSpaces());
     }
 
-    @PostMapping("/{id}/validate")
+    @PatchMapping("/{id}/validate")
     public ResponseEntity<SpaceResponse> validateSpace(
             @PathVariable Long id,
             @Valid @RequestBody ValidationRequest request
@@ -34,3 +34,5 @@ public class AdminSpaceController {
         return ResponseEntity.ok(spaceService.validateSpace(id, request));
     }
 }
+
+

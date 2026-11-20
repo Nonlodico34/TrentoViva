@@ -94,13 +94,7 @@ public class PaymentService {
 
         bookingRepository.setPaymentIntent(booking.getId(), paymentIntentId);
 
-        return new PaymentIntentResponse(
-                booking.getId(),
-                paymentIntentId,
-                clientSecret,
-                amountCents,
-                currency
-        );
+        return new PaymentIntentResponse(clientSecret, paymentIntentId);
     }
 
     @Transactional
@@ -144,3 +138,5 @@ public class PaymentService {
         return key != null && !key.isBlank() && !key.contains("mock");
     }
 }
+
+

@@ -10,9 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 @Repository
 public class EventRepository {
@@ -69,15 +67,31 @@ public class EventRepository {
         return event;
     }
 
+    public void update(Event event) {
+        jdbc.update("""
+            UPDATE events
+            SET title = ?, description = ?, category = ?, opening_hours = ?,
+                cover_image_url = ?, updated_at = datetime('now')
+            WHERE id = ?
+            """,
+                event.getTitle(),
+                event.getDescription(),
+                event.getCategory().name(),
+                event.getOpeningHours(),
+                event.getCoverImageUrl(),
+                event.getId()
+        );
+    }
+
     public Optional<Event> findById(Long id) {
         return jdbc.query("SELECT * FROM events WHERE id = ?", eventMapper, id)
                 .stream().findFirst();
     }
 
-    public List<Event> findActiveEvents(EventCategory category, String neighborhood, String queryText) {
+    public List<Event> findActiveEvents(String date, EventCategory category) {
         StringBuilder sql = new StringBuilder("""
             SELECT e.* FROM events e
-            JOIN spaces s ON e.space_id = s.id
+            JOIN bookings b ON e.booking_id = b.id
             WHERE e.is_active = 1
             """);
         List<Object> params = new ArrayList<>();
@@ -86,19 +100,48 @@ public class EventRepository {
             sql.append(" AND e.category = ?");
             params.add(category.name());
         }
-        if (neighborhood != null && !neighborhood.isBlank()) {
-            sql.append(" AND LOWER(s.neighborhood) LIKE LOWER(?)");
-            params.add("%" + neighborhood.trim() + "%");
-        }
-        if (queryText != null && !queryText.isBlank()) {
-            sql.append(" AND (LOWER(e.title) LIKE LOWER(?) OR LOWER(e.description) LIKE LOWER(?))");
-            String pattern = "%" + queryText.trim() + "%";
-            params.add(pattern);
-            params.add(pattern);
+        if (date != null && !date.isBlank()) {
+            sql.append(" AND b.start_date <= ? AND b.end_date >= ?");
+            params.add(date.trim());
+            params.add(date.trim());
         }
 
-        sql.append(" ORDER BY e.created_at DESC");
+        sql.append(" ORDER BY b.start_date ASC, e.created_at DESC");
         return jdbc.query(sql.toString(), eventMapper, params.toArray());
+    }
+
+    public Map<EventCategory, Integer> findFavoriteCategoryWeights(Long userId) {
+        String sql = """
+            SELECT e.category, COUNT(*) AS cnt
+            FROM favorites f
+            JOIN events e ON f.event_id = e.id
+            WHERE f.user_id = ?
+            GROUP BY e.category
+            """;
+        Map<EventCategory, Integer> weights = new EnumMap<>(EventCategory.class);
+        jdbc.query(sql, rs -> {
+            weights.put(EventCategory.valueOf(rs.getString("category")), rs.getInt("cnt"));
+        }, userId);
+        return weights;
+    }
+
+    public Set<String> findFavoriteNeighborhoods(Long userId) {
+        String sql = """
+            SELECT DISTINCT LOWER(TRIM(s.neighborhood)) AS nb
+            FROM favorites f
+            JOIN events e ON f.event_id = e.id
+            JOIN spaces s ON e.space_id = s.id
+            WHERE f.user_id = ? AND s.neighborhood IS NOT NULL AND TRIM(s.neighborhood) <> ''
+            """;
+        return new HashSet<>(jdbc.queryForList(sql, String.class, userId));
+    }
+
+    public Set<Long> findFavoriteEventIds(Long userId) {
+        return new HashSet<>(jdbc.queryForList(
+                "SELECT event_id FROM favorites WHERE user_id = ?",
+                Long.class,
+                userId
+        ));
     }
 
     public void addFavorite(Long userId, Long eventId) {
@@ -107,15 +150,5 @@ public class EventRepository {
 
     public void removeFavorite(Long userId, Long eventId) {
         jdbc.update("DELETE FROM favorites WHERE user_id = ? AND event_id = ?", userId, eventId);
-    }
-
-    public List<Event> findFavoritesByUserId(Long userId) {
-        String sql = """
-            SELECT e.* FROM events e
-            JOIN favorites f ON e.id = f.event_id
-            WHERE f.user_id = ?
-            ORDER BY f.created_at DESC
-            """;
-        return jdbc.query(sql, eventMapper, userId);
     }
 }

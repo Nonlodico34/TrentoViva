@@ -14,45 +14,37 @@ public final class BookingDtos {
     ) {}
 
     public record QuoteResponse(
-            Long spaceId,
-            String startDate,
-            String endDate,
+            boolean available,
             int totalDays,
-            double dailyPrice,
-            double baseRentAmount,
-            double creatorFeeAmount,
-            double totalCreatorPaid,
-            double landlordFeeAmount,
-            double netLandlordPayout
+            double baseAmount,
+            double creatorFee,
+            double landlordFee,
+            double totalChargedAmount,
+            double landlordNetPayout
     ) {}
 
-    public record ContractResponse(
-            Long id,
+    public record ContractPreviewResponse(
             Long bookingId,
             String contractText,
-            boolean acceptedByCreator,
-            String acceptedAt
+            boolean isAccepted
+    ) {}
+
+    public record ContractAcceptRequest(
+            @NotNull Boolean accepted,
+            String otpCode
     ) {}
 
     public record BookingResponse(
             Long id,
             Long spaceId,
-            String spaceTitle,
-            String spaceAddress,
             Long creatorId,
-            Long landlordId,
             String startDate,
             String endDate,
             int totalDays,
-            double baseRentAmount,
-            double creatorFeeAmount,
-            double landlordFeeAmount,
-            double totalCreatorPaid,
-            double netLandlordPayout,
+            double totalChargedAmount,
+            double landlordNetPayout,
             BookingStatus status,
-            String stripePaymentIntentId,
-            String cancellationReason,
-            ContractResponse contract
+            boolean canReview
     ) {}
 
     public record CancelBookingRequest(
@@ -64,10 +56,7 @@ public final class BookingDtos {
     ) {}
 
     public record PaymentIntentResponse(
-            Long bookingId,
-            String paymentIntentId,
             String clientSecret,
-            long amountCents,
-            String currency
+            String paymentIntentId
     ) {}
 }

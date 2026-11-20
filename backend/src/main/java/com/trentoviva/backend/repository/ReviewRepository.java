@@ -80,21 +80,27 @@ public class ReviewRepository {
         return r;
     }
 
-    public List<Review> findPublicByTargetUserId(Long targetUserId) {
+    public List<Review> findBySpaceId(Long spaceId) {
+        return jdbc.query(
+                "SELECT * FROM reviews WHERE space_id = ? ORDER BY created_at DESC",
+                reviewMapper,
+                spaceId
+        );
+    }
+
+    public List<Review> findGivenByUserId(Long authorId) {
+        return jdbc.query(
+                "SELECT * FROM reviews WHERE author_id = ? AND is_public = 1 ORDER BY created_at DESC",
+                reviewMapper,
+                authorId
+        );
+    }
+
+    public List<Review> findReceivedByUserId(Long targetUserId) {
         return jdbc.query(
                 "SELECT * FROM reviews WHERE target_user_id = ? AND is_public = 1 ORDER BY created_at DESC",
                 reviewMapper,
                 targetUserId
         );
     }
-
-    public List<Review> findPublicBySpaceId(Long spaceId) {
-        return jdbc.query(
-                "SELECT * FROM reviews WHERE space_id = ? AND is_public = 1 ORDER BY created_at DESC",
-                reviewMapper,
-                spaceId
-        );
-    }
 }
-
-

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/events")
+@RequestMapping("/api")
 public class EventController {
 
     private final EventService eventService;
@@ -23,21 +23,26 @@ public class EventController {
         this.eventService = eventService;
     }
 
-    @GetMapping
+    @GetMapping("/events")
     public ResponseEntity<List<EventResponse>> listEvents(
-            @RequestParam(required = false) EventCategory category,
-            @RequestParam(required = false) String neighborhood,
-            @RequestParam(required = false) String q
+            @RequestParam(required = false) String date,
+            @RequestParam(required = false) EventCategory category
     ) {
-        return ResponseEntity.ok(eventService.listPublicEvents(category, neighborhood, q));
+        return ResponseEntity.ok(eventService.listPublicEvents(date, category));
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/events/recommended")
+    public ResponseEntity<List<EventResponse>> recommendedEvents(Authentication auth) {
+        Long userId = (Long) auth.getPrincipal();
+        return ResponseEntity.ok(eventService.getRecommendedEvents(userId));
+    }
+
+    @GetMapping("/events/{id}")
     public ResponseEntity<EventResponse> getEvent(@PathVariable Long id) {
         return ResponseEntity.ok(eventService.getEventById(id));
     }
 
-    @PostMapping
+    @PostMapping("/events")
     @PreAuthorize("hasRole('CREATOR')")
     public ResponseEntity<EventResponse> createEvent(
             Authentication auth,
@@ -47,23 +52,28 @@ public class EventController {
         return ResponseEntity.status(HttpStatus.CREATED).body(eventService.createEvent(creatorId, request));
     }
 
-    @GetMapping("/favorites")
-    public ResponseEntity<List<EventResponse>> listFavorites(Authentication auth) {
-        Long userId = (Long) auth.getPrincipal();
-        return ResponseEntity.ok(eventService.listFavorites(userId));
+    @PutMapping("/events/{id}")
+    @PreAuthorize("hasRole('CREATOR')")
+    public ResponseEntity<EventResponse> updateEvent(
+            @PathVariable Long id,
+            Authentication auth,
+            @Valid @RequestBody EventRequest request
+    ) {
+        Long creatorId = (Long) auth.getPrincipal();
+        return ResponseEntity.ok(eventService.updateEvent(id, creatorId, request));
     }
 
-    @PostMapping("/{id}/favorite")
-    public ResponseEntity<Void> addFavorite(@PathVariable Long id, Authentication auth) {
+    @PostMapping("/users/me/favorites/{eventId}")
+    public ResponseEntity<Void> addFavorite(@PathVariable Long eventId, Authentication auth) {
         Long userId = (Long) auth.getPrincipal();
-        eventService.addFavorite(userId, id);
-        return ResponseEntity.noContent().build();
+        eventService.addFavorite(userId, eventId);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    @DeleteMapping("/{id}/favorite")
-    public ResponseEntity<Void> removeFavorite(@PathVariable Long id, Authentication auth) {
+    @DeleteMapping("/users/me/favorites/{eventId}")
+    public ResponseEntity<Void> removeFavorite(@PathVariable Long eventId, Authentication auth) {
         Long userId = (Long) auth.getPrincipal();
-        eventService.removeFavorite(userId, id);
+        eventService.removeFavorite(userId, eventId);
         return ResponseEntity.noContent().build();
     }
 }

@@ -5,7 +5,9 @@ import com.trentoviva.backend.model.UserRole;
 import com.trentoviva.backend.service.BookingService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -39,7 +41,7 @@ public class BookingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(bookingService.createBooking(creatorId, request));
     }
 
-    @GetMapping("/my")
+    @GetMapping("/me")
     public ResponseEntity<List<BookingResponse>> myBookings(Authentication auth) {
         Long userId = (Long) auth.getPrincipal();
         UserRole role = extractRole(auth);
@@ -56,11 +58,22 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.getBookingDetails(id, userId, role));
     }
 
-    @PostMapping("/{id}/accept-contract")
+    @GetMapping("/{id}/contract/preview")
+    public ResponseEntity<ContractPreviewResponse> previewContract(
+            @PathVariable Long id,
+            Authentication auth
+    ) {
+        Long userId = (Long) auth.getPrincipal();
+        UserRole role = extractRole(auth);
+        return ResponseEntity.ok(bookingService.getContractPreview(id, userId, role));
+    }
+
+    @PostMapping("/{id}/contract/accept")
     @PreAuthorize("hasRole('CREATOR')")
     public ResponseEntity<BookingResponse> acceptContract(
             @PathVariable Long id,
             Authentication auth,
+            @Valid @RequestBody ContractAcceptRequest request,
             HttpServletRequest httpRequest
     ) {
         Long creatorId = (Long) auth.getPrincipal();
@@ -68,7 +81,20 @@ public class BookingController {
         if (ip == null || ip.isBlank()) {
             ip = httpRequest.getRemoteAddr();
         }
-        return ResponseEntity.ok(bookingService.acceptContract(id, creatorId, ip));
+        return ResponseEntity.ok(bookingService.acceptContract(id, creatorId, request, ip));
+    }
+
+    @GetMapping(value = "/{id}/documents", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> downloadDocuments(
+            @PathVariable Long id,
+            Authentication auth
+    ) {
+        Long userId = (Long) auth.getPrincipal();
+        UserRole role = extractRole(auth);
+        byte[] pdf = bookingService.generateBookingDocumentPdf(id, userId, role);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"booking-" + id + "-documents.pdf\"")
+                .body(pdf);
     }
 
     @PostMapping("/{id}/cancel")

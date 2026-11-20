@@ -35,8 +35,8 @@ public class ReviewService {
     }
 
     @Transactional
-    public ReviewResponse createReview(Long authorId, ReviewRequest req) {
-        Booking booking = bookingRepository.findById(req.bookingId())
+    public ReviewResponse createReview(Long bookingId, Long authorId, ReviewRequest req) {
+        Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND", "Booking not found"));
 
         Space space = spaceRepository.findById(booking.getSpaceId())
@@ -75,15 +75,24 @@ public class ReviewService {
         return toResponse(reloaded);
     }
 
-    public List<ReviewResponse> getUserReviews(Long userId) {
-        return reviewRepository.findPublicByTargetUserId(userId)
+    public List<ReviewResponse> getSpaceReviews(Long spaceId, Long requesterId) {
+        return reviewRepository.findBySpaceId(spaceId)
+                .stream()
+                .filter(r -> r.isPublicReview()
+                        || (requesterId != null && (r.getAuthorId().equals(requesterId) || r.getTargetUserId().equals(requesterId))))
+                .map(this::toResponse)
+                .toList();
+    }
+
+    public List<ReviewResponse> getGivenReviews(Long userId) {
+        return reviewRepository.findGivenByUserId(userId)
                 .stream()
                 .map(this::toResponse)
                 .toList();
     }
 
-    public List<ReviewResponse> getSpaceReviews(Long spaceId) {
-        return reviewRepository.findPublicBySpaceId(spaceId)
+    public List<ReviewResponse> getReceivedReviews(Long userId) {
+        return reviewRepository.findReceivedByUserId(userId)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -91,14 +100,17 @@ public class ReviewService {
 
     private ReviewResponse toResponse(Review r) {
         User author = userRepository.findById(r.getAuthorId()).orElse(null);
+        Space space = spaceRepository.findById(r.getSpaceId()).orElse(null);
+
         return new ReviewResponse(
                 r.getId(),
                 r.getBookingId(),
                 r.getAuthorId(),
                 author != null ? author.getFullName() : "Utente TrentoViva",
+                r.getAuthorRole(),
                 r.getTargetUserId(),
                 r.getSpaceId(),
-                r.getAuthorRole(),
+                space != null ? space.getTitle() : "Spazio TrentoViva",
                 r.getRating(),
                 r.getComment(),
                 r.isPublicReview(),
@@ -106,4 +118,3 @@ public class ReviewService {
         );
     }
 }
-
