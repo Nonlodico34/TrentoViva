@@ -30,8 +30,11 @@ public class PaymentController {
     }
 
     @PostMapping("/webhook")
-    public ResponseEntity<Void> webhook(@RequestBody String payload) {
-        paymentService.handleWebhook(payload);
+    public ResponseEntity<Void> webhook(
+            @RequestHeader(value = "Stripe-Signature", required = false) String sigHeader,
+            @RequestBody String payload
+    ) {
+        paymentService.handleWebhook(payload, sigHeader);
         return ResponseEntity.ok().build();
     }
 }

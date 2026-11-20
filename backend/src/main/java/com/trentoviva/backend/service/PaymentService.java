@@ -13,27 +13,37 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.HexFormat;
 import java.util.UUID;
 
 @Service
 public class PaymentService {
 
+    private static final long WEBHOOK_TOLERANCE_SECONDS = 300L;
+
     private final BookingRepository bookingRepository;
     private final String stripeApiKey;
+    private final String webhookSecret;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public PaymentService(
             BookingRepository bookingRepository,
-            @Value("${stripe.api.key:sk_test_mock_trentoviva_local}") String stripeApiKey
+            @Value("${stripe.api.key:sk_test_mock_trentoviva_local}") String stripeApiKey,
+            @Value("${stripe.webhook.secret:}") String webhookSecret
     ) {
         this.bookingRepository = bookingRepository;
         this.stripeApiKey = stripeApiKey;
+        this.webhookSecret = webhookSecret;
     }
 
     @Transactional
@@ -98,9 +108,13 @@ public class PaymentService {
     }
 
     @Transactional
-    public void handleWebhook(String rawPayload) {
+    public void handleWebhook(String rawPayload, String sigHeader) {
         if (rawPayload == null || rawPayload.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_WEBHOOK_PAYLOAD", "Webhook payload cannot be empty");
+        }
+
+        if (webhookSecret != null && !webhookSecret.isBlank()) {
+            verifyStripeSignature(rawPayload, sigHeader, webhookSecret);
         }
 
         try {
@@ -159,6 +173,59 @@ public class PaymentService {
             throw e;
         } catch (Exception e) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "STRIPE_REFUND_ERROR", "Error communicating with Stripe for refund: " + e.getMessage());
+        }
+    }
+
+    private void verifyStripeSignature(String payload, String sigHeader, String secret) {
+        if (sigHeader == null || sigHeader.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MISSING_STRIPE_SIGNATURE", "Stripe-Signature header is required");
+        }
+
+        String timestamp = null;
+        String expectedSig = null;
+        for (String part : sigHeader.split(",")) {
+            String[] kv = part.trim().split("=", 2);
+            if (kv.length == 2) {
+                if ("t".equals(kv[0])) {
+                    timestamp = kv[1];
+                } else if ("v1".equals(kv[0])) {
+                    expectedSig = kv[1];
+                }
+            }
+        }
+
+        if (timestamp == null || expectedSig == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STRIPE_SIGNATURE", "Invalid Stripe-Signature format");
+        }
+
+        long tsSeconds;
+        try {
+            tsSeconds = Long.parseLong(timestamp);
+        } catch (NumberFormatException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STRIPE_SIGNATURE", "Invalid webhook timestamp");
+        }
+
+        long nowSeconds = Instant.now().getEpochSecond();
+        if (Math.abs(nowSeconds - tsSeconds) > WEBHOOK_TOLERANCE_SECONDS) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "WEBHOOK_TIMESTAMP_EXPIRED", "Webhook timestamp outside tolerance window");
+        }
+
+        try {
+            String signedPayload = timestamp + "." + payload;
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String computed = HexFormat.of().formatHex(mac.doFinal(signedPayload.getBytes(StandardCharsets.UTF_8)));
+
+            if (!MessageDigest.isEqual(
+                    computed.getBytes(StandardCharsets.UTF_8),
+                    expectedSig.getBytes(StandardCharsets.UTF_8)
+            )) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STRIPE_SIGNATURE", "Stripe webhook signature mismatch");
+            }
+        } catch (ApiException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "SIGNATURE_VERIFICATION_ERROR", "Failed to verify webhook signature");
         }
     }
 

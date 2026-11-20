@@ -1,5 +1,6 @@
 package com.trentoviva.backend.config;
 
+import com.trentoviva.backend.repository.UserRepository;
 import com.trentoviva.backend.service.JwtService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -19,9 +20,11 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -36,8 +39,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 Claims claims = jwtService.parseClaims(token);
                 Long userId = Long.parseLong(claims.getSubject());
-                String role = claims.get("role", String.class);
 
+                if (userRepository.findById(userId).isEmpty()) {
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+
+                String role = claims.get("role", String.class);
                 var auth = new UsernamePasswordAuthenticationToken(
                         userId,
                         null,
