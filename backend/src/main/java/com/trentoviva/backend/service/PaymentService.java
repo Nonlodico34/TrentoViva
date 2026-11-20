@@ -134,9 +134,35 @@ public class PaymentService {
         }
     }
 
+    public void refundPaymentIntent(String paymentIntentId) {
+        if (paymentIntentId == null || paymentIntentId.isBlank()) {
+            return;
+        }
+        if (!isRealStripeTestOrLiveKey(stripeApiKey)) {
+            return;
+        }
+        try {
+            String form = "payment_intent=" + URLEncoder.encode(paymentIntentId, StandardCharsets.UTF_8);
+            HttpClient client = HttpClient.newHttpClient();
+            HttpRequest httpReq = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.stripe.com/v1/refunds"))
+                    .header("Authorization", "Bearer " + stripeApiKey)
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(form))
+                    .build();
+
+            HttpResponse<String> resp = client.send(httpReq, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "STRIPE_REFUND_ERROR", "Stripe refund failed");
+            }
+        } catch (ApiException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "STRIPE_REFUND_ERROR", "Error communicating with Stripe for refund: " + e.getMessage());
+        }
+    }
+
     private boolean isRealStripeTestOrLiveKey(String key) {
         return key != null && !key.isBlank() && !key.contains("mock");
     }
 }
-
-

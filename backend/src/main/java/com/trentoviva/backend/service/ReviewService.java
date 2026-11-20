@@ -42,8 +42,8 @@ public class ReviewService {
         Space space = spaceRepository.findById(booking.getSpaceId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SPACE_NOT_FOUND", "Space not found"));
 
-        if (booking.getStatus() != BookingStatus.PAID && booking.getStatus() != BookingStatus.COMPLETED) {
-            throw new ApiException(HttpStatus.CONFLICT, "BOOKING_NOT_ELIGIBLE", "Reviews can only be submitted for PAID or COMPLETED bookings");
+        if (booking.getStatus() != BookingStatus.COMPLETED) {
+            throw new ApiException(HttpStatus.CONFLICT, "BOOKING_NOT_ELIGIBLE", "Reviews can only be submitted after the booking is COMPLETED");
         }
 
         boolean isCreator = booking.getCreatorId().equals(authorId);

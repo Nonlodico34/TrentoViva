@@ -34,5 +34,3 @@ public class AdminSpaceController {
         return ResponseEntity.ok(spaceService.validateSpace(id, request));
     }
 }
-
-

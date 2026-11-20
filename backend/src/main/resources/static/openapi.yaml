@@ -744,7 +744,7 @@ paths:
   /api/bookings:
     post:
       tags: [Bookings]
-      summary: Create booking in PENDING_PAYMENT and generate contract draft
+      summary: Create booking (1-30 days) in PENDING_PAYMENT and generate contract draft
       security:
         - bearerAuth: []
       requestBody:
@@ -921,7 +921,7 @@ paths:
   /api/bookings/{id}/cancel:
     post:
       tags: [Bookings]
-      summary: Cancel booking and handle Stripe refund if applicable
+      summary: Cancel booking (CANCELLED if unpaid, REFUNDED via Stripe if PAID, >=48h before start)
       security:
         - bearerAuth: []
       parameters:

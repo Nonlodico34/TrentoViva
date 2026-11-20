@@ -23,22 +23,26 @@ public class BookingService {
 
     private static final double CREATOR_FEE_RATE = 0.10;
     private static final double LANDLORD_FEE_RATE = 0.05;
+    private static final int MAX_BOOKING_DAYS = 30;
 
     private final BookingRepository bookingRepository;
     private final SpaceRepository spaceRepository;
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
+    private final PaymentService paymentService;
 
     public BookingService(
             BookingRepository bookingRepository,
             SpaceRepository spaceRepository,
             UserRepository userRepository,
-            ReviewRepository reviewRepository
+            ReviewRepository reviewRepository,
+            PaymentService paymentService
     ) {
         this.bookingRepository = bookingRepository;
         this.spaceRepository = spaceRepository;
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
+        this.paymentService = paymentService;
     }
 
     public QuoteResponse calculateQuote(QuoteRequest req) {
@@ -181,7 +185,9 @@ public class BookingService {
     public BookingResponse cancelBooking(Long bookingId, Long requesterId, UserRole role, String reason) {
         Booking booking = loadAuthorizedBooking(bookingId, requesterId, role);
 
-        if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.COMPLETED) {
+        if (booking.getStatus() == BookingStatus.CANCELLED
+                || booking.getStatus() == BookingStatus.REFUNDED
+                || booking.getStatus() == BookingStatus.COMPLETED) {
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_BOOKING_STATE", "Booking cannot be cancelled in its current state");
         }
 
@@ -191,7 +197,12 @@ public class BookingService {
         }
 
         String finalReason = (reason != null && !reason.isBlank()) ? reason.trim() : "Cancelled by user";
-        bookingRepository.cancelBooking(bookingId, finalReason);
+        if (booking.getStatus() == BookingStatus.PAID) {
+            paymentService.refundPaymentIntent(booking.getStripePaymentIntentId());
+            bookingRepository.refundBooking(bookingId, finalReason);
+        } else {
+            bookingRepository.cancelBooking(bookingId, finalReason);
+        }
         Booking updated = bookingRepository.findById(bookingId).orElseThrow();
         return toResponse(updated, requesterId);
     }
@@ -222,6 +233,10 @@ public class BookingService {
             }
             if (end.isBefore(start)) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DATES", "End date must be on or after start date");
+            }
+            long days = ChronoUnit.DAYS.between(start, end) + 1;
+            if (days > MAX_BOOKING_DAYS) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "MAX_DURATION_EXCEEDED", "Flash lease duration cannot exceed 30 days");
             }
             return new LocalDate[]{start, end};
         } catch (DateTimeParseException e) {
@@ -262,7 +277,7 @@ public class BookingService {
     }
 
     private BookingResponse toResponse(Booking b, Long requesterId) {
-        boolean eligibleStatus = b.getStatus() == BookingStatus.PAID || b.getStatus() == BookingStatus.COMPLETED;
+        boolean eligibleStatus = b.getStatus() == BookingStatus.COMPLETED;
         boolean canReview = eligibleStatus && !reviewRepository.existsByBookingAndAuthor(b.getId(), requesterId);
 
         return new BookingResponse(

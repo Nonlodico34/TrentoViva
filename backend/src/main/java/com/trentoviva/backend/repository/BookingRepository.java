@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,7 +37,13 @@ public class BookingRepository {
         b.setLandlordFeeAmount(rs.getDouble("landlord_fee"));
         b.setTotalCreatorPaid(rs.getDouble("total_charged_amount"));
         b.setNetLandlordPayout(rs.getDouble("landlord_net_payout"));
-        b.setStatus(BookingStatus.valueOf(rs.getString("status")));
+        BookingStatus rawStatus = BookingStatus.valueOf(rs.getString("status"));
+        LocalDate endDate = LocalDate.parse(rs.getString("end_date"));
+        if (rawStatus == BookingStatus.PAID && endDate.isBefore(LocalDate.now())) {
+            b.setStatus(BookingStatus.COMPLETED);
+        } else {
+            b.setStatus(rawStatus);
+        }
         b.setStripePaymentIntentId(rs.getString("stripe_payment_intent_id"));
         b.setCancellationReason(rs.getString("cancellation_reason"));
         b.setCreatedAt(rs.getString("created_at"));
@@ -120,7 +127,6 @@ public class BookingRepository {
     }
 
     public Optional<Booking> findById(Long id) {
-        markPastPaidBookingsCompleted();
         return jdbc.query("SELECT * FROM bookings WHERE id = ?", bookingMapper, id)
                 .stream().findFirst();
     }
@@ -131,7 +137,6 @@ public class BookingRepository {
     }
 
     public List<Booking> findByCreatorId(Long creatorId) {
-        markPastPaidBookingsCompleted();
         return jdbc.query(
                 "SELECT * FROM bookings WHERE creator_id = ? ORDER BY created_at DESC",
                 bookingMapper,
@@ -140,7 +145,6 @@ public class BookingRepository {
     }
 
     public List<Booking> findByLandlordId(Long landlordId) {
-        markPastPaidBookingsCompleted();
         String sql = """
             SELECT b.* FROM bookings b
             JOIN spaces s ON b.space_id = s.id
@@ -200,13 +204,12 @@ public class BookingRepository {
             """, reason, bookingId);
     }
 
-    private void markPastPaidBookingsCompleted() {
+    public void refundBooking(Long bookingId, String reason) {
         jdbc.update("""
             UPDATE bookings
-            SET status = 'COMPLETED',
+            SET status = 'REFUNDED',
+                cancellation_reason = ?,
                 updated_at = datetime('now')
-            WHERE status = 'PAID'
-              AND end_date < date('now')
-            """);
-    }
-}
+            WHERE id = ?
+            """, reason, bookingId);
+    }}
