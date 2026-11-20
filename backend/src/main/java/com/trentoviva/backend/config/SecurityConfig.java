@@ -33,9 +33,18 @@ public class SecurityConfig {
                         .requestMatchers("/openapi.yaml", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/oauth/**").permitAll()
                         .requestMatchers("/api/payments/stripe/webhook").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/spaces/**", "/uploads/**", "/api/events", "/api/events/{id}", "/api/users/{id}", "/api/users/{id}/reviews/**").permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/spaces/**",
+                                "/uploads/**",
+                                "/api/events",
+                                "/api/events/{id}",
+                                "/api/users/{id}",
+                                "/api/users/{id}/reviews/**",
+                                "/api/spaces/{id}/reviews/**"
+                        ).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/analytics/**").hasRole("PUBLIC_ENTITY")
+                        .requestMatchers("/api/analytics/**").hasAnyRole("PUBLIC_ENTITY", "ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
