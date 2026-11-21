@@ -8,6 +8,7 @@ import com.trentoviva.backend.exception.ApiException;
 import com.trentoviva.backend.model.Booking;
 import com.trentoviva.backend.model.BookingStatus;
 import com.trentoviva.backend.repository.BookingRepository;
+import com.trentoviva.backend.repository.EventRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -32,16 +33,19 @@ public class PaymentService {
     private static final long WEBHOOK_TOLERANCE_SECONDS = 300L;
 
     private final BookingRepository bookingRepository;
+    private final EventRepository eventRepository;
     private final String stripeApiKey;
     private final String webhookSecret;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public PaymentService(
             BookingRepository bookingRepository,
+            EventRepository eventRepository,
             @Value("${stripe.api.key:sk_test_mock_trentoviva_local}") String stripeApiKey,
             @Value("${stripe.webhook.secret:}") String webhookSecret
     ) {
         this.bookingRepository = bookingRepository;
+        this.eventRepository = eventRepository;
         this.stripeApiKey = stripeApiKey;
         this.webhookSecret = webhookSecret;
     }
@@ -191,6 +195,7 @@ public class PaymentService {
             bookingRepository.markPaymentStatusByIntent(paymentIntentId, "REFUNDED");
             if (booking.getStatus() == BookingStatus.PAID) {
                 bookingRepository.refundBooking(booking.getId(), "Refunded via Stripe");
+                eventRepository.deactivateByBookingId(booking.getId());
             }
         });
     }

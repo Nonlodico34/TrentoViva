@@ -56,17 +56,45 @@ public class BookingRepository {
         c.setId(rs.getLong("id"));
         c.setBookingId(rs.getLong("booking_id"));
         c.setContractText(rs.getString("contract_text"));
+        c.setOtpCodeHash(rs.getString("otp_code_hash"));
         c.setAcceptedByCreator(rs.getInt("is_accepted") == 1);
         c.setAcceptedAt(rs.getString("accepted_at"));
         c.setCreatorIpAddress(rs.getString("accepted_ip"));
         return c;
     };
 
+    public int expireStalePendingBookings() {
+        return jdbc.update("""
+            UPDATE bookings
+            SET status = 'CANCELLED',
+                cancelled_at = COALESCE(cancelled_at, datetime('now')),
+                cancellation_reason = COALESCE(cancellation_reason, 'Payment timeout expired'),
+                updated_at = datetime('now')
+            WHERE status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED')
+              AND expires_at IS NOT NULL
+              AND expires_at <= datetime('now')
+            """);
+    }
+
+    public boolean isBookingExpired(Long bookingId) {
+        Integer count = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM bookings
+            WHERE id = ?
+              AND status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED')
+              AND expires_at IS NOT NULL
+              AND expires_at <= datetime('now')
+            """, Integer.class, bookingId);
+        return count != null && count > 0;
+    }
+
     public boolean existsOverlappingBooking(Long spaceId, String startDate, String endDate) {
         String sql = """
             SELECT COUNT(*) FROM bookings
             WHERE space_id = ?
-              AND status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED', 'PAID')
+              AND (
+                  status = 'PAID'
+                  OR (status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED') AND (expires_at IS NULL OR expires_at > datetime('now')))
+              )
               AND start_date <= ?
               AND end_date >= ?
             """;
@@ -79,8 +107,8 @@ public class BookingRepository {
             INSERT INTO bookings (
                 space_id, creator_id, start_date, end_date, total_days,
                 base_amount, creator_fee, landlord_fee,
-                total_charged_amount, landlord_net_payout, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                total_charged_amount, landlord_net_payout, status, expires_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', '+30 minutes'))
             """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(con -> {
@@ -157,6 +185,10 @@ public class BookingRepository {
     public Optional<Contract> findContractByBookingId(Long bookingId) {
         return jdbc.query("SELECT * FROM contracts WHERE booking_id = ?", contractMapper, bookingId)
                 .stream().findFirst();
+    }
+
+    public void saveContractOtpHash(Long bookingId, String otpCodeHash) {
+        jdbc.update("UPDATE contracts SET otp_code_hash = ? WHERE booking_id = ?", otpCodeHash, bookingId);
     }
 
     public void acceptContract(Long bookingId, String ipAddress) {

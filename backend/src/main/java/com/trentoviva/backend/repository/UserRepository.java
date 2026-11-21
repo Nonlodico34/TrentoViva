@@ -51,14 +51,23 @@ public class UserRepository {
     }
 
     public boolean existsByEmail(String email) {
-        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class, email);
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ? AND is_deleted = 0", Integer.class, email);
         return count != null && count > 0;
+    }
+
+    public Optional<User> findByOauthId(String provider, String oauthId) {
+        return jdbc.query(
+                "SELECT * FROM users WHERE oauth_provider = ? AND oauth_id = ? AND is_deleted = 0",
+                userMapper,
+                provider,
+                oauthId
+        ).stream().findFirst();
     }
 
     public User save(User user) {
         String sql = """
-            INSERT INTO users (email, password_hash, oauth_provider, role, full_name, phone, tax_code_or_vat)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO users (email, password_hash, oauth_provider, oauth_id, role, full_name, phone, avatar_url, tax_code_or_vat)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(con -> {
@@ -66,10 +75,12 @@ public class UserRepository {
             ps.setString(1, user.getEmail());
             ps.setString(2, user.getPasswordHash());
             ps.setString(3, user.getOauthProvider() != null ? user.getOauthProvider() : "LOCAL");
-            ps.setString(4, user.getRole().name());
-            ps.setString(5, user.getFullName());
-            ps.setString(6, user.getPhone());
-            ps.setString(7, user.getTaxCodeOrVat());
+            ps.setString(4, user.getOauthId());
+            ps.setString(5, user.getRole().name());
+            ps.setString(6, user.getFullName());
+            ps.setString(7, user.getPhone());
+            ps.setString(8, user.getAvatarUrl());
+            ps.setString(9, user.getTaxCodeOrVat());
             return ps;
         }, keyHolder);
 

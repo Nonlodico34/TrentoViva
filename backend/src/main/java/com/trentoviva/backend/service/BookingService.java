@@ -4,10 +4,15 @@ import com.trentoviva.backend.dto.BookingDtos.*;
 import com.trentoviva.backend.exception.ApiException;
 import com.trentoviva.backend.model.*;
 import com.trentoviva.backend.repository.BookingRepository;
+import com.trentoviva.backend.repository.EventRepository;
 import com.trentoviva.backend.repository.ReviewRepository;
 import com.trentoviva.backend.repository.SpaceRepository;
 import com.trentoviva.backend.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import java.security.SecureRandom;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +27,8 @@ import java.util.Map;
 @Service
 public class BookingService {
 
+    private static final Logger log = LoggerFactory.getLogger(BookingService.class);
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final double CREATOR_FEE_RATE = 0.10;
     private static final double LANDLORD_FEE_RATE = 0.05;
     private static final int MAX_BOOKING_DAYS = 30;
@@ -30,23 +37,29 @@ public class BookingService {
     private final SpaceRepository spaceRepository;
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
+    private final EventRepository eventRepository;
     private final PaymentService paymentService;
     private final DocumentTemplateService templateService;
+    private final PasswordEncoder passwordEncoder;
 
     public BookingService(
             BookingRepository bookingRepository,
             SpaceRepository spaceRepository,
             UserRepository userRepository,
             ReviewRepository reviewRepository,
+            EventRepository eventRepository,
             PaymentService paymentService,
-            DocumentTemplateService templateService
+            DocumentTemplateService templateService,
+            PasswordEncoder passwordEncoder
     ) {
         this.bookingRepository = bookingRepository;
         this.spaceRepository = spaceRepository;
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
+        this.eventRepository = eventRepository;
         this.paymentService = paymentService;
         this.templateService = templateService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public QuoteResponse calculateQuote(QuoteRequest req) {
@@ -92,6 +105,7 @@ public class BookingService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "SELF_BOOKING_NOT_ALLOWED", "You cannot book your own space");
         }
 
+        bookingRepository.expireStalePendingBookings();
         LocalDate[] range = parseAndValidateRange(req.startDate(), req.endDate());
         String startStr = range[0].toString();
         String endStr = range[1].toString();
@@ -150,6 +164,35 @@ public class BookingService {
     }
 
     @Transactional
+    public ContractOtpResponse requestContractOtp(Long bookingId, Long creatorId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND", "Booking not found"));
+
+        if (!booking.getCreatorId().equals(creatorId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only the booking creator can request contract OTP");
+        }
+
+        if (bookingRepository.isBookingExpired(bookingId)) {
+            bookingRepository.expireStalePendingBookings();
+            throw new ApiException(HttpStatus.CONFLICT, "BOOKING_EXPIRED", "Booking payment window has expired");
+        }
+
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_BOOKING_STATE", "OTP can only be requested while booking is PENDING_PAYMENT");
+        }
+
+        String otp = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+        bookingRepository.saveContractOtpHash(bookingId, passwordEncoder.encode(otp));
+        log.info("[TrentoViva OTP] Contract OTP generated for bookingId={}: {}", bookingId, otp);
+
+        return new ContractOtpResponse(
+                bookingId,
+                "Codice OTP inviato con successo. Inseriscilo per firmare digitalmente il contratto.",
+                otp
+        );
+    }
+
+    @Transactional
     public BookingResponse acceptContract(Long bookingId, Long creatorId, ContractAcceptRequest req, String ipAddress) {
         if (req == null || !Boolean.TRUE.equals(req.accepted())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "CONTRACT_ACCEPTANCE_REQUIRED", "accepted must be true");
@@ -162,8 +205,22 @@ public class BookingService {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only the booking creator can accept the contract");
         }
 
+        if (bookingRepository.isBookingExpired(bookingId)) {
+            bookingRepository.expireStalePendingBookings();
+            throw new ApiException(HttpStatus.CONFLICT, "BOOKING_EXPIRED", "Booking payment window has expired");
+        }
+
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_BOOKING_STATE", "Contract can only be accepted while booking is PENDING_PAYMENT");
+        }
+
+        Contract contract = bookingRepository.findContractByBookingId(bookingId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CONTRACT_NOT_FOUND", "Contract not found"));
+
+        if (contract.getOtpCodeHash() != null && !contract.getOtpCodeHash().isBlank()) {
+            if (req.otpCode() == null || !passwordEncoder.matches(req.otpCode().trim(), contract.getOtpCodeHash())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_OTP", "Invalid or missing contract signature OTP code");
+            }
         }
 
         bookingRepository.acceptContract(bookingId, ipAddress != null ? ipAddress : "unknown");
@@ -221,6 +278,7 @@ public class BookingService {
         } else {
             bookingRepository.cancelBooking(bookingId, finalReason);
         }
+        eventRepository.deactivateByBookingId(bookingId);
         Booking updated = bookingRepository.findById(bookingId).orElseThrow();
         return toResponse(updated, requesterId);
     }

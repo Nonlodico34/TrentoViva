@@ -15,6 +15,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -22,6 +24,10 @@ public class SpaceService {
 
     private static final int MAX_PHOTOS_PER_SPACE = 5;
     private static final long MAX_FILE_SIZE_BYTES = 2L * 1024 * 1024;
+    private static final Set<String> ALLOWED_PHOTO_EXTS = Set.of(".jpg", ".jpeg", ".png", ".webp");
+    private static final Set<String> ALLOWED_PHOTO_MIMES = Set.of("image/jpeg", "image/png", "image/webp");
+    private static final Set<String> ALLOWED_DOC_EXTS = Set.of(".pdf");
+    private static final Set<String> ALLOWED_DOC_MIMES = Set.of("application/pdf");
 
     private final SpaceRepository spaceRepository;
     private final Path uploadRoot;
@@ -144,7 +150,18 @@ public class SpaceService {
         String ext = "";
         int dotIdx = originalName.lastIndexOf('.');
         if (dotIdx >= 0) {
-            ext = originalName.substring(dotIdx).replaceAll("[^a-zA-Z0-9.]", "");
+            ext = originalName.substring(dotIdx).replaceAll("[^a-zA-Z0-9.]", "").toLowerCase(Locale.ROOT);
+        }
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase(Locale.ROOT).trim() : "";
+
+        if (mediaType == MediaType.PHOTO) {
+            if (!ALLOWED_PHOTO_EXTS.contains(ext) || !ALLOWED_PHOTO_MIMES.contains(contentType)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILE_TYPE", "Photos must be JPG, JPEG, PNG, or WEBP");
+            }
+        } else if (mediaType == MediaType.DOCUMENT) {
+            if (!ALLOWED_DOC_EXTS.contains(ext) || !ALLOWED_DOC_MIMES.contains(contentType)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILE_TYPE", "Documents must be PDF");
+            }
         }
 
         String storedFileName = UUID.randomUUID() + ext;

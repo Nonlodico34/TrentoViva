@@ -31,4 +31,9 @@ public class AuthController {
     public ResponseEntity<Void> logout() {
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/oauth/google")
+    public ResponseEntity<AuthResponse> googleOAuth(@Valid @RequestBody GoogleOAuthRequest request) {
+        return ResponseEntity.ok(authService.authenticateWithGoogle(request));
+    }
 }

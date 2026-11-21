@@ -39,9 +39,9 @@ public class DocumentTemplateService {
         String raw = loadTemplate(relativePath);
         String resolved = applyConditionals(raw, variables);
         for (Map.Entry<String, String> entry : variables.entrySet()) {
-            String placeholder = "{{" + entry.getKey() + "}}";
-            String safeValue = escapeXml(entry.getValue() != null ? entry.getValue() : "");
-            resolved = resolved.replace(placeholder, safeValue);
+            String rawVal = entry.getValue() != null ? entry.getValue() : "";
+            resolved = resolved.replace("{{{" + entry.getKey() + "}}}", rawVal);
+            resolved = resolved.replace("{{" + entry.getKey() + "}}", escapeXml(rawVal));
         }
         return resolved;
     }

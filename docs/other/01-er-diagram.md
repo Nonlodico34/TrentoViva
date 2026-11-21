@@ -28,7 +28,7 @@ erDiagram
 ## Cardinality & Domain Notes
 
 - **`USER` → `SPACE` (`1:N`)**: Users with the `LANDLORD` role own and manage one or more commercial spaces.
-- **`SPACE` → `SPACE_MEDIA` (`1:N`)**: Each space supports up to 5 photos (`PHOTO`) plus floorplans/technical documents (`FLOORPLAN_DOC`).
+- **`SPACE` → `SPACE_MEDIA` (`1:N`)**: Each space supports up to 5 photos (`PHOTO`: `.jpg`, `.jpeg`, `.png`, `.webp`) plus floorplans/technical documents (`DOCUMENT`: `.pdf`), max 2MB per file.
 - **`USER` + `SPACE` → `BOOKING` (`1:N`)**: Users with the `CREATOR` role book a validated (`FREE`) space for a flash lease of 1 to 30 days.
 - **`BOOKING` → `CONTRACT` (`1:1`)**: Every booking creates a pre-filled lease draft consolidated upon checkbox/OTP acceptance.
 - **`BOOKING` → `PAYMENT` (`1:1`)**: Tracks the Stripe PaymentIntent status and split-fee amounts (`+10%` Creator fee, `-5%` Landlord fee) without storing card details (PCI-DSS).

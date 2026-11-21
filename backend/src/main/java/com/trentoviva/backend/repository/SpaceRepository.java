@@ -120,7 +120,7 @@ public class SpaceRepository {
                  AND NOT EXISTS (
                     SELECT 1 FROM bookings b
                     WHERE b.space_id = s.id
-                      AND b.status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED', 'PAID')
+                      AND (b.status = 'PAID' OR (b.status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED') AND (b.expires_at IS NULL OR b.expires_at > datetime('now'))))
                       AND b.start_date <= ?
                       AND b.end_date >= ?
                 )
@@ -189,7 +189,7 @@ public class SpaceRepository {
         String sql = """
             SELECT COUNT(*) FROM bookings
             WHERE space_id = ?
-              AND status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED', 'PAID')
+              AND (status = 'PAID' OR (status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED') AND (expires_at IS NULL OR expires_at > datetime('now'))))
               AND end_date >= date('now')
             """;
         Integer count = jdbc.queryForObject(sql, Integer.class, spaceId);
@@ -236,7 +236,7 @@ public class SpaceRepository {
         String sql = """
             SELECT start_date, end_date FROM bookings
             WHERE space_id = ?
-              AND status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED', 'PAID')
+              AND (status = 'PAID' OR (status IN ('PENDING_PAYMENT', 'CONTRACT_ACCEPTED') AND (expires_at IS NULL OR expires_at > datetime('now'))))
               AND end_date >= date('now')
             ORDER BY start_date ASC
             """;

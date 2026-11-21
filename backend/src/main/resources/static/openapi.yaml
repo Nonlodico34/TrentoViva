@@ -294,6 +294,18 @@ components:
         canReview:
           type: boolean
 
+    ContractOtpResponse:
+      type: object
+      properties:
+        bookingId:
+          type: integer
+          format: int64
+        message:
+          type: string
+        devOtpCode:
+          type: string
+          nullable: true
+
     ContractAcceptRequest:
       type: object
       required: [accepted]
@@ -789,6 +801,39 @@ paths:
                     type: string
                   isAccepted:
                     type: boolean
+
+  /api/bookings/{id}/contract/otp:
+    post:
+      tags: [Bookings]
+      summary: Generate and send 6-digit OTP code for contract digital signature
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OTP generated and sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractOtpResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Booking expired or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/bookings/{id}/contract/accept:
     post:

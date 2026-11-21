@@ -55,4 +55,9 @@ public final class AuthDtos {
             String token,
             UserProfileResponse user
     ) {}
+
+    public record GoogleOAuthRequest(
+            @NotBlank String idToken,
+            UserRole role
+    ) {}
 }

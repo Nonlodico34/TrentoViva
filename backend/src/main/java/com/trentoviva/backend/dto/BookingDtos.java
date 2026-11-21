@@ -29,6 +29,12 @@ public final class BookingDtos {
             boolean isAccepted
     ) {}
 
+    public record ContractOtpResponse(
+            Long bookingId,
+            String message,
+            String devOtpCode
+    ) {}
+
     public record ContractAcceptRequest(
             @NotNull Boolean accepted,
             String otpCode

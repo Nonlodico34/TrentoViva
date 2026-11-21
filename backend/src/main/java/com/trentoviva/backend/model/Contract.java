@@ -4,6 +4,7 @@ public class Contract {
     private Long id;
     private Long bookingId;
     private String contractText;
+    private String otpCodeHash;
     private boolean acceptedByCreator;
     private String acceptedAt;
     private String creatorIpAddress;
@@ -14,6 +15,8 @@ public class Contract {
     public void setBookingId(Long bookingId) { this.bookingId = bookingId; }
     public String getContractText() { return contractText; }
     public void setContractText(String contractText) { this.contractText = contractText; }
+    public String getOtpCodeHash() { return otpCodeHash; }
+    public void setOtpCodeHash(String otpCodeHash) { this.otpCodeHash = otpCodeHash; }
     public boolean isAcceptedByCreator() { return acceptedByCreator; }
     public void setAcceptedByCreator(boolean acceptedByCreator) { this.acceptedByCreator = acceptedByCreator; }
     public String getAcceptedAt() { return acceptedAt; }

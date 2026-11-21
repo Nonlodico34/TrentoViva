@@ -103,4 +103,19 @@ public class ReviewRepository {
                 targetUserId
         );
     }
+
+    public record RatingSummary(double averageRating, int reviewsCount) {}
+
+    public RatingSummary getPublicRatingSummaryForUser(Long targetUserId) {
+        String sql = """
+            SELECT COALESCE(AVG(rating), 0.0) AS avg_rating, COUNT(*) AS cnt
+            FROM reviews
+            WHERE target_user_id = ? AND is_public = 1
+            """;
+        return jdbc.queryForObject(sql, (rs, rowNum) -> {
+            double avg = Math.round(rs.getDouble("avg_rating") * 10.0) / 10.0;
+            int cnt = rs.getInt("cnt");
+            return new RatingSummary(avg, cnt);
+        }, targetUserId);
+    }
 }

@@ -92,7 +92,7 @@ public class EventRepository {
         StringBuilder sql = new StringBuilder("""
             SELECT e.* FROM events e
             JOIN bookings b ON e.booking_id = b.id
-            WHERE e.is_active = 1
+            WHERE e.is_active = 1 AND b.status IN ('PAID', 'COMPLETED')
             """);
         List<Object> params = new ArrayList<>();
 
@@ -150,5 +150,9 @@ public class EventRepository {
 
     public void removeFavorite(Long userId, Long eventId) {
         jdbc.update("DELETE FROM favorites WHERE user_id = ? AND event_id = ?", userId, eventId);
+    }
+
+    public void deactivateByBookingId(Long bookingId) {
+        jdbc.update("UPDATE events SET is_active = 0, updated_at = datetime('now') WHERE booking_id = ?", bookingId);
     }
 }

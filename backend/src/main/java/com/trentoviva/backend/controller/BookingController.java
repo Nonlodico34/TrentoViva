@@ -68,6 +68,16 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.getContractPreview(id, userId, role));
     }
 
+    @PostMapping("/{id}/contract/otp")
+    @PreAuthorize("hasRole('CREATOR')")
+    public ResponseEntity<ContractOtpResponse> requestContractOtp(
+            @PathVariable Long id,
+            Authentication auth
+    ) {
+        Long creatorId = (Long) auth.getPrincipal();
+        return ResponseEntity.ok(bookingService.requestContractOtp(id, creatorId));
+    }
+
     @PostMapping("/{id}/contract/accept")
     @PreAuthorize("hasRole('CREATOR')")
     public ResponseEntity<BookingResponse> acceptContract(

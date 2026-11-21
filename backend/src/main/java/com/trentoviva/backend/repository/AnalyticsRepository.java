@@ -109,4 +109,40 @@ public class AnalyticsRepository {
             params.add(to.trim());
         }
     }
+    public record TaxContractItem(
+            long bookingId,
+            String spaceTitle,
+            String spaceAddress,
+            String startDate,
+            String endDate,
+            int totalDays,
+            double baseAmount
+    ) {}
+
+    public List<TaxContractItem> findLandlordReactivatedContractsForYear(Long landlordId, int year) {
+        String yearPrefix = year + "-%";
+        return jdbc.query("""
+            SELECT b.id AS booking_id,
+                   s.title AS space_title,
+                   s.address AS space_address,
+                   b.start_date,
+                   b.end_date,
+                   b.total_days,
+                   b.base_amount
+            FROM bookings b
+            JOIN spaces s ON b.space_id = s.id
+            WHERE s.landlord_id = ?
+              AND b.status IN ('PAID', 'COMPLETED')
+              AND b.start_date LIKE ?
+            ORDER BY b.start_date ASC
+            """, (rs, rowNum) -> new TaxContractItem(
+                rs.getLong("booking_id"),
+                rs.getString("space_title"),
+                rs.getString("space_address"),
+                rs.getString("start_date"),
+                rs.getString("end_date"),
+                rs.getInt("total_days"),
+                rs.getDouble("base_amount")
+        ), landlordId, yearPrefix);
+    }
 }

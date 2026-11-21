@@ -45,21 +45,32 @@
       margin: 4pt 0 0 0;
       text-transform: uppercase;
     }
-    table.info {
+    h2 {
+      font-size: 11pt;
+      margin: 16pt 0 8pt 0;
+      text-transform: uppercase;
+      color: #1e293b;
+    }
+    table.info, table.contracts {
       width: 100%;
       border-collapse: collapse;
-      margin: 12pt 0 16pt 0;
-      font-size: 9.8pt;
+      margin: 10pt 0 16pt 0;
+      font-size: 9.2pt;
     }
-    table.info th, table.info td {
+    table.info th, table.info td, table.contracts th, table.contracts td {
       border: 0.5pt solid #cbd5e1;
-      padding: 6pt 8pt;
+      padding: 5pt 7pt;
       text-align: left;
     }
     table.info th {
       width: 38%;
       background-color: #f8fafc;
       color: #334155;
+    }
+    table.contracts th {
+      background-color: #f1f5f9;
+      color: #1e293b;
+      font-weight: bold;
     }
     p {
       text-align: justify;
@@ -85,7 +96,24 @@
     <tr><th>Proprietario / Locatore</th><td><strong>{{ownerName}}</strong></td></tr>
     <tr><th>Codice Fiscale / P.IVA</th><td>{{taxCode}}</td></tr>
     <tr><th>Email Registrata</th><td>{{email}}</td></tr>
+    <tr><th>Contratti Perfezionati</th><td>{{contractsCount}}</td></tr>
     <tr><th>Giorni Totali Riattivati</th><td><strong>{{reactivatedDays}} giorni</strong></td></tr>
+  </table>
+
+  <h2>Dettaglio Storico Contratti ({{year}})</h2>
+  <table class="contracts">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Immobile / Indirizzo</th>
+        <th>Periodo Locazione</th>
+        <th>Giorni</th>
+        <th>Canone Base</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{{contractsRowsHtml}}}
+    </tbody>
   </table>
 
   <p>

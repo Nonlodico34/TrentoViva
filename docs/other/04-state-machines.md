@@ -52,8 +52,8 @@ stateDiagram-v2
 
 ### Transition Guards & Rules
 - **Flash Lease Duration (1–30 days)**: Bookings must span between 1 and 30 inclusive days (400 Bad Request if exceeded).
-- **Anti-Overbooking Lock**: Dates are blocked against overlapping requests (`409 Conflict`) while a booking is in `PENDING_PAYMENT`, `CONTRACT_ACCEPTED`, `PAID`, or `COMPLETED`.
-- **`PENDING_PAYMENT → CONTRACT_ACCEPTED`**: Requires `accepted = true` (plus valid OTP if enabled); records `accepted_at`, `accepted_by_user_id`, and `accepted_ip`.
+- **Anti-Overbooking Lock & 30-Min Expiration**: Dates are blocked against overlapping requests (`409 Conflict`) while a booking is in `PENDING_PAYMENT`, `CONTRACT_ACCEPTED`, `PAID`, or `COMPLETED`. Unpaid bookings in `PENDING_PAYMENT` or `CONTRACT_ACCEPTED` automatically expire after 30 minutes (`expires_at`), transitioning to `CANCELLED` and releasing the calendar dates.
+- **`PENDING_PAYMENT → CONTRACT_ACCEPTED`**: Supports 6-digit OTP verification (`POST /api/bookings/{id}/contract/otp` stores a BCrypt hash in `contracts.otp_code_hash`) followed by `POST /api/bookings/{id}/contract/accept` with `accepted = true` and `otpCode`; records `accepted_at` and `accepted_ip`.
 - **`CONTRACT_ACCEPTED → PAID`**: Triggered asynchronously by Stripe webhook (`payment_intent.succeeded`), which consolidates the final contract PDF and unlocks `POST /api/events`.
 - **`PAID → COMPLETED`**: Unlocks bidirectional reviews (`POST /api/bookings/{id}/reviews`) for both `CREATOR` and `LANDLORD`.
-- **`PAID → REFUNDED`**: Cancelling a paid booking triggers a Stripe refund according to cancellation policy and frees the calendar dates.
+- **`PAID → REFUNDED`**: Cancelling a paid booking (permitted at least 48h prior to `start_date`) triggers a Stripe refund, frees the calendar dates, and automatically hides any linked public event (`events.is_active = 0`).
