@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>Documento Ufficiale Prenotazione #{{bookingId}}</title>
+  <style type="text/css">
+    @page {
+      size: A4;
+      margin: 22mm 20mm 22mm 20mm;
+      @bottom-left {
+        content: "TrentoViva - Fascicolo Prenotazione #{{bookingId}}";
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 8.5pt;
+        color: #475569;
+      }
+      @bottom-right {
+        content: "Pag. " counter(page) " di " counter(pages);
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 8.5pt;
+        color: #475569;
+      }
+    }
+    body {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 10pt;
+      line-height: 1.45;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+    }
+    .doc-header {
+      border-bottom: 1.2pt solid #111827;
+      padding-bottom: 8pt;
+      margin-bottom: 14pt;
+    }
+    .doc-header .kicker {
+      font-size: 8.5pt;
+      text-transform: uppercase;
+      letter-spacing: 1.2pt;
+      color: #475569;
+    }
+    .doc-header h1 {
+      font-size: 13pt;
+      margin: 3pt 0 0 0;
+      text-transform: uppercase;
+    }
+    table.meta {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14pt;
+      font-size: 9.5pt;
+    }
+    table.meta th, table.meta td {
+      border: 0.5pt solid #cbd5e1;
+      padding: 5pt 8pt;
+      text-align: left;
+    }
+    table.meta th {
+      width: 34%;
+      background-color: #f8fafc;
+      color: #334155;
+      font-weight: bold;
+    }
+    .section-title {
+      font-size: 10.5pt;
+      text-transform: uppercase;
+      letter-spacing: 0.6pt;
+      border-bottom: 0.5pt solid #94a3b8;
+      padding-bottom: 2pt;
+      margin: 14pt 0 8pt 0;
+    }
+    .contract-body {
+      white-space: pre-line;
+      font-size: 9.2pt;
+      line-height: 1.42;
+      border: 0.5pt solid #cbd5e1;
+      padding: 10pt;
+      background-color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="doc-header">
+    <div class="kicker">TrentoViva - Documentazione Ufficiale</div>
+    <h1>Riepilogo Prenotazione #{{bookingId}} e Contratto</h1>
+  </div>
+
+  <div class="section-title">Dati di Prenotazione e Pagamento</div>
+  <table class="meta">
+    <tr><th>Codice Prenotazione</th><td>#{{bookingId}}</td></tr>
+    <tr><th>Stato Corrente</th><td><strong>{{status}}</strong></td></tr>
+    <tr><th>Periodo Locazione</th><td>Dal {{startDate}} al {{endDate}} ({{totalDays}} giorni)</td></tr>
+    <tr><th>Canone Base</th><td>EUR {{baseRentAmount}}</td></tr>
+    <tr><th>Commissione Creator</th><td>EUR {{creatorFeeAmount}}</td></tr>
+    <tr><th>Totale Addebitato</th><td><strong>EUR {{totalCreatorPaid}}</strong></td></tr>
+    <tr><th>Netto Locatore</th><td>EUR {{netLandlordPayout}}</td></tr>
+    <tr><th>Stripe PaymentIntent</th><td>{{stripePaymentIntentId}}</td></tr>
+    <tr><th>Accettazione Contratto</th><td>{{acceptanceStatus}}</td></tr>
+  </table>
+
+  <div class="section-title">Testo Contrattuale</div>
+  <div class="contract-body">{{contractText}}</div>
+</body>
+</html>

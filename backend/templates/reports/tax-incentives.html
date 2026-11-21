@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>Attestazione Riattivazione Commerciale {{year}}</title>
+  <style type="text/css">
+    @page {
+      size: A4;
+      margin: 24mm 20mm 24mm 20mm;
+      @bottom-left {
+        content: "TrentoViva - Agevolazioni Fiscali IMU / TARI";
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 8.5pt;
+        color: #475569;
+      }
+      @bottom-right {
+        content: "Pag. " counter(page) " di " counter(pages);
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 8.5pt;
+        color: #475569;
+      }
+    }
+    body {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 10.5pt;
+      line-height: 1.5;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+    }
+    .header {
+      border-bottom: 1.2pt solid #111827;
+      padding-bottom: 10pt;
+      margin-bottom: 16pt;
+    }
+    .kicker {
+      font-size: 8.5pt;
+      text-transform: uppercase;
+      letter-spacing: 1.2pt;
+      color: #334155;
+    }
+    h1 {
+      font-size: 13pt;
+      margin: 4pt 0 0 0;
+      text-transform: uppercase;
+    }
+    table.info {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12pt 0 16pt 0;
+      font-size: 9.8pt;
+    }
+    table.info th, table.info td {
+      border: 0.5pt solid #cbd5e1;
+      padding: 6pt 8pt;
+      text-align: left;
+    }
+    table.info th {
+      width: 38%;
+      background-color: #f8fafc;
+      color: #334155;
+    }
+    p {
+      text-align: justify;
+      margin: 0 0 10pt 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="kicker">Comune di Trento - Piattaforma TrentoViva</div>
+    <h1>Attestazione di Riattivazione Commerciale ({{year}})</h1>
+  </div>
+
+  <p>
+    La presente attestazione riepiloga le giornate di riattivazione commerciale registrate sulla
+    piattaforma <strong>TrentoViva</strong> per immobili locati in regime di locazione temporanea
+    con pagamento regolarmente perfezionato nell'anno di riferimento <strong>{{year}}</strong>.
+  </p>
+
+  <table class="info">
+    <tr><th>Anno di Riferimento</th><td>{{year}}</td></tr>
+    <tr><th>Data di Emissione</th><td>{{issueDate}}</td></tr>
+    <tr><th>Proprietario / Locatore</th><td><strong>{{ownerName}}</strong></td></tr>
+    <tr><th>Codice Fiscale / P.IVA</th><td>{{taxCode}}</td></tr>
+    <tr><th>Email Registrata</th><td>{{email}}</td></tr>
+    <tr><th>Giorni Totali Riattivati</th><td><strong>{{reactivatedDays}} giorni</strong></td></tr>
+  </table>
+
+  <p>
+    Il documento e' reso disponibile al proprietario registrato per le verifiche e le pratiche
+    connesse alle agevolazioni fiscali locali (IMU / TARI) secondo i regolamenti comunali vigenti.
+  </p>
+</body>
+</html>

@@ -11,12 +11,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class BookingService {
@@ -30,19 +31,22 @@ public class BookingService {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final PaymentService paymentService;
+    private final DocumentTemplateService templateService;
 
     public BookingService(
             BookingRepository bookingRepository,
             SpaceRepository spaceRepository,
             UserRepository userRepository,
             ReviewRepository reviewRepository,
-            PaymentService paymentService
+            PaymentService paymentService,
+            DocumentTemplateService templateService
     ) {
         this.bookingRepository = bookingRepository;
         this.spaceRepository = spaceRepository;
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.paymentService = paymentService;
+        this.templateService = templateService;
     }
 
     public QuoteResponse calculateQuote(QuoteRequest req) {
@@ -172,13 +176,27 @@ public class BookingService {
         Contract contract = bookingRepository.findContractByBookingId(bookingId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CONTRACT_NOT_FOUND", "Contract not found"));
 
-        String content = "TrentoViva - Documento Ufficiale Prenotazione #" + booking.getId()
-                + " | Stato: " + booking.getStatus().name()
-                + " | Periodo: " + booking.getStartDate() + " - " + booking.getEndDate()
-                + " | Totale: EUR " + String.format("%.2f", booking.getTotalCreatorPaid())
-                + " | Contratto accettato: " + (contract.isAcceptedByCreator() ? "SI" : "NO");
+        String acceptanceStatus = contract.isAcceptedByCreator()
+                ? String.format("Accettato (%s - IP %s)",
+                        contract.getAcceptedAt() != null ? contract.getAcceptedAt() : "N/D",
+                        contract.getCreatorIpAddress() != null ? contract.getCreatorIpAddress() : "N/D")
+                : "Non ancora accettato";
 
-        return buildSimplePdf(content);
+        Map<String, String> vars = new LinkedHashMap<>();
+        vars.put("bookingId", String.valueOf(booking.getId()));
+        vars.put("status", booking.getStatus().name());
+        vars.put("startDate", booking.getStartDate());
+        vars.put("endDate", booking.getEndDate());
+        vars.put("totalDays", String.valueOf(booking.getTotalDays()));
+        vars.put("baseRentAmount", fmtMoney(booking.getBaseRentAmount()));
+        vars.put("creatorFeeAmount", fmtMoney(booking.getCreatorFeeAmount()));
+        vars.put("totalCreatorPaid", fmtMoney(booking.getTotalCreatorPaid()));
+        vars.put("netLandlordPayout", fmtMoney(booking.getNetLandlordPayout()));
+        vars.put("stripePaymentIntentId", booking.getStripePaymentIntentId() != null ? booking.getStripePaymentIntentId() : "N/D");
+        vars.put("acceptanceStatus", acceptanceStatus);
+        vars.put("contractText", templateService.htmlToPlainText(contract.getContractText()));
+
+        return templateService.renderPdfFromTemplate("documents/booking-summary.html", vars);
     }
 
     @Transactional
@@ -248,32 +266,33 @@ public class BookingService {
         return Math.round(value * 100.0) / 100.0;
     }
 
-    private String buildContractDraft(Booking b, Space s, User landlord, User creator) {
-        return String.format("""
-                CONTRATTO DI LOCAZIONE COMMERCIALE TEMPORANEA (POP-UP STORE)
-                Comune di Trento — Piattaforma TrentoViva
+    private String fmtMoney(double value) {
+        return String.format(Locale.ITALIAN, "%.2f", value);
+    }
 
-                LOCATORE: %s (CF/P.IVA: %s)
-                CONDUTTORE (CREATOR): %s (CF/P.IVA: %s)
-                IMMOBILE: %s — %s (Categoria catastale: %s, Superficie: %.1f mq)
-                DURATA: dal %s al %s (%d giorni)
-                CORRISPETTIVO BASE: EUR %.2f (Commissione piattaforma Creator: EUR %.2f, Totale: EUR %.2f)
-                """,
-                landlord.getFullName(),
-                landlord.getTaxCodeOrVat() != null ? landlord.getTaxCodeOrVat() : "N/D",
-                creator.getFullName(),
-                creator.getTaxCodeOrVat() != null ? creator.getTaxCodeOrVat() : "N/D",
-                s.getTitle(),
-                s.getAddress(),
-                s.getCategory().name(),
-                s.getAreaSqm(),
-                b.getStartDate(),
-                b.getEndDate(),
-                b.getTotalDays(),
-                b.getBaseRentAmount(),
-                b.getCreatorFeeAmount(),
-                b.getTotalCreatorPaid()
-        );
+    private String buildContractDraft(Booking b, Space s, User landlord, User creator) {
+        Map<String, String> vars = new LinkedHashMap<>();
+        vars.put("landlordName", landlord.getFullName());
+        vars.put("landlordTaxCode", landlord.getTaxCodeOrVat() != null ? landlord.getTaxCodeOrVat() : "N/D");
+        vars.put("landlordEmail", landlord.getEmail());
+        vars.put("creatorName", creator.getFullName());
+        vars.put("creatorTaxCode", creator.getTaxCodeOrVat() != null ? creator.getTaxCodeOrVat() : "N/D");
+        vars.put("creatorEmail", creator.getEmail());
+        vars.put("spaceTitle", s.getTitle());
+        vars.put("spaceAddress", s.getAddress());
+        vars.put("spaceCategory", s.getCategory().name());
+        vars.put("spaceAreaSqm", String.format(Locale.ITALIAN, "%.1f", s.getAreaSqm()));
+        vars.put("startDate", b.getStartDate());
+        vars.put("endDate", b.getEndDate());
+        vars.put("totalDays", String.valueOf(b.getTotalDays()));
+        vars.put("baseRentAmount", fmtMoney(b.getBaseRentAmount()));
+        vars.put("creatorFeeAmount", fmtMoney(b.getCreatorFeeAmount()));
+        vars.put("totalCreatorPaid", fmtMoney(b.getTotalCreatorPaid()));
+        vars.put("landlordFeeAmount", fmtMoney(b.getLandlordFeeAmount()));
+        vars.put("netLandlordPayout", fmtMoney(b.getNetLandlordPayout()));
+
+        String html = templateService.renderTemplate("contracts/flash-lease.html", vars);
+        return templateService.htmlToPlainText(html);
     }
 
     private BookingResponse toResponse(Booking b, Long requesterId) {
@@ -293,34 +312,6 @@ public class BookingService {
                 canReview
         );
     }
-
-    public static byte[] buildSimplePdf(String text) {
-        String safeText = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)");
-        String stream = "BT /F1 11 Tf 40 750 Td (" + safeText + ") Tj ET";
-        byte[] streamBytes = stream.getBytes(StandardCharsets.ISO_8859_1);
-
-        List<String> objects = List.of(
-                "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-                "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
-                "4 0 obj\n<< /Length " + streamBytes.length + " >>\nstream\n" + stream + "\nendstream\nendobj\n",
-                "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-        );
-
-        StringBuilder pdf = new StringBuilder("%PDF-1.4\n");
-        List<Integer> offsets = new ArrayList<>();
-        for (String obj : objects) {
-            offsets.add(pdf.length());
-            pdf.append(obj);
-        }
-        int xrefPos = pdf.length();
-        pdf.append("xref\n0 ").append(objects.size() + 1).append("\n");
-        pdf.append("0000000000 65535 f \n");
-        for (int off : offsets) {
-            pdf.append(String.format("%010d 00000 n \n", off));
-        }
-        pdf.append("trailer\n<< /Size ").append(objects.size() + 1).append(" /Root 1 0 R >>\n");
-        pdf.append("startxref\n").append(xrefPos).append("\n%%EOF");
-        return pdf.toString().getBytes(StandardCharsets.ISO_8859_1);
-    }
 }
+
+
