@@ -185,6 +185,35 @@ public class BookingRepository {
             """, paymentIntentId, bookingId);
     }
 
+    public void upsertPaymentRecord(Long bookingId, String paymentIntentId, double amount, String status) {
+        jdbc.update("""
+            INSERT INTO payments (booking_id, stripe_payment_intent_id, amount, currency, status)
+            VALUES (?, ?, ?, 'EUR', ?)
+            ON CONFLICT(booking_id) DO UPDATE SET
+                stripe_payment_intent_id = excluded.stripe_payment_intent_id,
+                amount = excluded.amount,
+                status = excluded.status
+            """, bookingId, paymentIntentId, amount, status);
+    }
+
+    public void markPaymentSucceeded(String paymentIntentId, String receiptUrl) {
+        jdbc.update("""
+            UPDATE payments
+            SET status = 'SUCCEEDED',
+                receipt_url = COALESCE(?, receipt_url),
+                paid_at = COALESCE(paid_at, datetime('now'))
+            WHERE stripe_payment_intent_id = ?
+            """, receiptUrl, paymentIntentId);
+    }
+
+    public void markPaymentStatusByIntent(String paymentIntentId, String status) {
+        jdbc.update("""
+            UPDATE payments
+            SET status = ?
+            WHERE stripe_payment_intent_id = ?
+            """, status, paymentIntentId);
+    }
+
     public void markAsPaid(Long bookingId) {
         jdbc.update("""
             UPDATE bookings
@@ -198,6 +227,7 @@ public class BookingRepository {
         jdbc.update("""
             UPDATE bookings
             SET status = 'CANCELLED',
+                cancelled_at = COALESCE(cancelled_at, datetime('now')),
                 cancellation_reason = ?,
                 updated_at = datetime('now')
             WHERE id = ?
@@ -208,8 +238,10 @@ public class BookingRepository {
         jdbc.update("""
             UPDATE bookings
             SET status = 'REFUNDED',
+                cancelled_at = COALESCE(cancelled_at, datetime('now')),
                 cancellation_reason = ?,
                 updated_at = datetime('now')
             WHERE id = ?
             """, reason, bookingId);
-    }}
+    }
+}

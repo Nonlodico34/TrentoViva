@@ -1,5 +1,6 @@
 ﻿# Ignore the following directory and its contents
 /ignored
+backend/src/main/resources/application-local.properties
 
 # Java / Maven
 backend/target/

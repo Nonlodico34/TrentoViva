@@ -89,7 +89,9 @@ public class PaymentService {
                     paymentIntentId = json.path("id").asText();
                     clientSecret = json.path("client_secret").asText();
                 } else {
-                    throw new ApiException(HttpStatus.BAD_GATEWAY, "STRIPE_ERROR", "Stripe PaymentIntent creation failed");
+                    JsonNode errJson = objectMapper.readTree(resp.body());
+                    String stripeMsg = errJson.path("error").path("message").asText(resp.body());
+                    throw new ApiException(HttpStatus.BAD_GATEWAY, "STRIPE_ERROR", "Stripe (" + resp.statusCode() + "): " + stripeMsg);
                 }
             } catch (ApiException e) {
                 throw e;
@@ -103,6 +105,7 @@ public class PaymentService {
         }
 
         bookingRepository.setPaymentIntent(booking.getId(), paymentIntentId);
+        bookingRepository.upsertPaymentRecord(booking.getId(), paymentIntentId, booking.getTotalCreatorPaid(), "PENDING");
 
         return new PaymentIntentResponse(clientSecret, paymentIntentId);
     }
@@ -120,27 +123,31 @@ public class PaymentService {
         try {
             JsonNode root = objectMapper.readTree(rawPayload);
             String eventType = root.path("type").asText("");
-            String paymentIntentId = null;
+            JsonNode dataObj = root.path("data").path("object");
 
             if (!eventType.isBlank()) {
-                if (!"payment_intent.succeeded".equals(eventType)) {
-                    return;
+                switch (eventType) {
+                    case "payment_intent.succeeded" -> {
+                        String paymentIntentId = dataObj.path("id").asText(null);
+                        String receiptUrl = dataObj.path("charges").path("data").path(0).path("receipt_url").asText(null);
+                        markSucceeded(paymentIntentId, receiptUrl);
+                    }
+                    case "payment_intent.payment_failed" -> {
+                        String paymentIntentId = dataObj.path("id").asText(null);
+                        markFailed(paymentIntentId);
+                    }
+                    case "charge.refunded" -> {
+                        String paymentIntentId = dataObj.path("payment_intent").asText(null);
+                        markRefunded(paymentIntentId);
+                    }
+                    default -> {
+                    }
                 }
-                paymentIntentId = root.path("data").path("object").path("id").asText(null);
-            } else {
-                paymentIntentId = root.path("paymentIntentId").asText(null);
+                return;
             }
 
-            if (paymentIntentId == null || paymentIntentId.isBlank()) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "MISSING_PAYMENT_INTENT", "paymentIntentId not found in payload");
-            }
-
-            Booking booking = bookingRepository.findByStripePaymentIntentId(paymentIntentId)
-                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND", "No booking found for paymentIntentId"));
-
-            if (booking.getStatus() == BookingStatus.CONTRACT_ACCEPTED || booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
-                bookingRepository.markAsPaid(booking.getId());
-            }
+            String paymentIntentId = root.path("paymentIntentId").asText(null);
+            markSucceeded(paymentIntentId, null);
         } catch (ApiException e) {
             throw e;
         } catch (Exception e) {
@@ -148,11 +155,52 @@ public class PaymentService {
         }
     }
 
+    private void markSucceeded(String paymentIntentId, String receiptUrl) {
+        if (paymentIntentId == null || paymentIntentId.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MISSING_PAYMENT_INTENT", "paymentIntentId not found in payload");
+        }
+
+        Booking booking = bookingRepository.findByStripePaymentIntentId(paymentIntentId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND", "No booking found for paymentIntentId"));
+
+        bookingRepository.upsertPaymentRecord(booking.getId(), paymentIntentId, booking.getTotalCreatorPaid(), "PENDING");
+        bookingRepository.markPaymentSucceeded(paymentIntentId, receiptUrl);
+
+        if (booking.getStatus() == BookingStatus.CONTRACT_ACCEPTED || booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
+            bookingRepository.markAsPaid(booking.getId());
+        }
+    }
+
+    private void markFailed(String paymentIntentId) {
+        if (paymentIntentId == null || paymentIntentId.isBlank()) {
+            return;
+        }
+        bookingRepository.findByStripePaymentIntentId(paymentIntentId).ifPresent(booking -> {
+            bookingRepository.markPaymentStatusByIntent(paymentIntentId, "FAILED");
+            if (booking.getStatus() == BookingStatus.CONTRACT_ACCEPTED || booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
+                bookingRepository.cancelBooking(booking.getId(), "Stripe payment failed");
+            }
+        });
+    }
+
+    private void markRefunded(String paymentIntentId) {
+        if (paymentIntentId == null || paymentIntentId.isBlank()) {
+            return;
+        }
+        bookingRepository.findByStripePaymentIntentId(paymentIntentId).ifPresent(booking -> {
+            bookingRepository.markPaymentStatusByIntent(paymentIntentId, "REFUNDED");
+            if (booking.getStatus() == BookingStatus.PAID) {
+                bookingRepository.refundBooking(booking.getId(), "Refunded via Stripe");
+            }
+        });
+    }
+
     public void refundPaymentIntent(String paymentIntentId) {
         if (paymentIntentId == null || paymentIntentId.isBlank()) {
             return;
         }
         if (!isRealStripeTestOrLiveKey(stripeApiKey)) {
+            bookingRepository.markPaymentStatusByIntent(paymentIntentId, "REFUNDED");
             return;
         }
         try {
@@ -166,7 +214,9 @@ public class PaymentService {
                     .build();
 
             HttpResponse<String> resp = client.send(httpReq, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+            if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                bookingRepository.markPaymentStatusByIntent(paymentIntentId, "REFUNDED");
+            } else {
                 throw new ApiException(HttpStatus.BAD_GATEWAY, "STRIPE_REFUND_ERROR", "Stripe refund failed");
             }
         } catch (ApiException e) {
