@@ -4,7 +4,7 @@ $localProps = Join-Path $PSScriptRoot "src\main\resources\application-local.prop
 $stripeProc = $null
 $webhookSecret = $null
 
-# Avvia stripe listen in background se la Stripe CLI e' installata
+# Start Stripe CLI webhook listener if installed
 if (Get-Command "stripe" -ErrorAction SilentlyContinue) {
     $outLog = Join-Path $env:TEMP "trentoviva-stripe-out.log"
     $errLog = Join-Path $env:TEMP "trentoviva-stripe-err.log"
@@ -17,13 +17,17 @@ if (Get-Command "stripe" -ErrorAction SilentlyContinue) {
         -RedirectStandardError $errLog `
         -NoNewWindow -PassThru
 
-    # Attende fino a 10s che Stripe CLI stampi il whsec_...
+    # Poll up to 10s for Stripe CLI to emit whsec_
     for ($i = 0; $i -lt 20; $i++) {
         Start-Sleep -Milliseconds 500
-        $logs = (Get-Content $outLog, $errLog -Raw -ErrorAction SilentlyContinue)
+        $logs = (Get-Content $outLog, $errLog -Raw -ErrorAction SilentlyContinue) -join "`n"
         if ($logs -match "(whsec_[A-Za-z0-9]+)") {
             $webhookSecret = $Matches[1]
             Write-Host "[TrentoViva] Webhook secret acquisito: $webhookSecret" -ForegroundColor Green
+            break
+        }
+        if ($stripeProc.HasExited) {
+            Write-Host "[TrentoViva] Stripe CLI terminato inaspettatamente." -ForegroundColor Red
             break
         }
     }
@@ -44,4 +48,3 @@ try {
         Stop-Process -Id $stripeProc.Id -Force -ErrorAction SilentlyContinue
     }
 }
-
