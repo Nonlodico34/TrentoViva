@@ -52,6 +52,7 @@ stateDiagram-v2
 
 ### Transition Guards & Rules
 - **Flash Lease Duration (1–30 days)**: Bookings must span between 1 and 30 inclusive days (400 Bad Request if exceeded).
+- **Self-Booking Guard**: A user holding both `LANDLORD` and `CREATOR` roles cannot book their own space (`400 SELF_BOOKING_NOT_ALLOWED`).
 - **Anti-Overbooking Lock & 30-Min Expiration**: Dates are blocked against overlapping requests (`409 Conflict`) while a booking is in `PENDING_PAYMENT`, `CONTRACT_ACCEPTED`, `PAID`, or `COMPLETED`. Unpaid bookings in `PENDING_PAYMENT` or `CONTRACT_ACCEPTED` automatically expire after 30 minutes (`expires_at`), transitioning to `CANCELLED` and releasing the calendar dates.
 - **`PENDING_PAYMENT → CONTRACT_ACCEPTED`**: Supports 6-digit OTP verification (`POST /api/bookings/{id}/contract/otp` stores a BCrypt hash in `contracts.otp_code_hash`) followed by `POST /api/bookings/{id}/contract/accept` with `accepted = true` and `otpCode`; records `accepted_at` and `accepted_ip`.
 - **`CONTRACT_ACCEPTED → PAID`**: Triggered asynchronously by Stripe webhook (`payment_intent.succeeded`), which consolidates the final contract PDF and unlocks `POST /api/events`.

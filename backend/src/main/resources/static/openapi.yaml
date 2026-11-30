@@ -522,6 +522,35 @@ paths:
         '204':
           description: Account deleted and anonymized
 
+  /api/users/me/roles:
+    post:
+      tags: [Users]
+      summary: Enable CREATOR or LANDLORD capability on the current account
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, taxCodeOrVat]
+              properties:
+                role:
+                  type: string
+                  enum: [CREATOR, LANDLORD]
+                taxCodeOrVat:
+                  type: string
+      responses:
+        '200':
+          description: Role enabled and updated profile returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: Invalid role or missing taxCodeOrVat
+
   /api/users/{id}:
     get:
       tags: [Users]
@@ -912,6 +941,14 @@ paths:
       summary: List bookings made (Creator) or received (Landlord)
       security:
         - bearerAuth: []
+      parameters:
+        - name: asRole
+          in: query
+          required: false
+          description: Filter bookings by active role perspective
+          schema:
+            type: string
+            enum: [CREATOR, LANDLORD]
       responses:
         '200':
           description: List of user bookings

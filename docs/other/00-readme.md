@@ -2,20 +2,18 @@
 
 ## Purpose & Living Document Philosophy
 
-The files in this folder represent an **initial technical baseline (working draft)** designed to align the team on database structure, REST API contracts, entity lifecycles, and backend module boundaries before writing code.
-
-**These specifications are not rigid constraints.** As implementation progresses, you are encouraged to freely edit, refine, or refactor any diagram, schema, or endpoint definition whenever you encounter edge cases, better technical solutions, or flawed initial assumptions.
+The files in this folder represent the **technical baseline** aligning backend and frontend on database structure, REST API contracts, entity lifecycles, and module boundaries for the **Trento Viva** MVP.
 
 ## Guidelines for Updating
 
 - **Unblock development first:** If a design decision in these documents slows down implementation or creates unnecessary friction, change it rather than forcing a workaround in code.
-- **Keep the Single Source of Truth updated:** Whenever you adjust an API payload, a status transition, or a table column, update the corresponding source file (`schema.sql`, `openapi.yaml`, or the `.md` files here) in the same Pull Request so the rest of the team stays in sync.
-- **Official Deliverables:** Formal course documents (D1, D2, D3) live in the parent `docs/` directory and will be consolidated from these working drafts once the implementation stabilizes.
+- **Keep the Single Source of Truth updated:** Whenever an API payload, status transition, or table column changes, update `schema.sql`, `openapi.yaml`, and the markdown files here together.
+- **Post-MVP Roadmap:** Planned production evolutions (OTP email/SMS delivery, Stripe Connect split payouts, notifications, PostgreSQL/PostGIS migration, collaborative filtering, and optional gamification) live in [`docs/todo/`](../todo/todo.md).
 
 ## Index
 
-- [`01-er-diagram.md`](./01-er-diagram.md) — Conceptual Entity-Relationship diagram
-- [`02-database-schema.md`](./02-database-schema.md) — Reference to the SQLite DDL (`schema.sql`)
+- [`01-er-diagram.md`](./01-er-diagram.md) — Conceptual Entity-Relationship diagram and multi-role model
+- [`02-database-schema.md`](./02-database-schema.md) — Reference to the SQLite DDL (`schema.sql`) and dynamic migrations
 - [`03-openapi-contract.md`](./03-openapi-contract.md) — Reference to the OpenAPI 3.0 specification (`openapi.yaml`) and Swagger UI
 - [`04-state-machines.md`](./04-state-machines.md) — Lifecycle state machines for `Space` and `Booking`
-- [`05-backend-architecture.md`](./05-backend-architecture.md) — Java package layout, team module split, and error conventions
+- [`05-backend-architecture.md`](./05-backend-architecture.md) — Java package layout, multi-role security, module split, and error conventions

@@ -6,11 +6,11 @@ Architectural blueprint and collaboration guidelines for the **Trento Viva** Jav
 
 ## 1. Layered Architecture & Package Structure
 
-The backend follows a standard 4-layer architecture (`Controller → Service → Repository → SQLite`) using Spring Boot and `JdbcTemplate`:
+The backend follows a 4-layer architecture (`Controller → Service → Repository → SQLite`) using Spring Boot and `JdbcTemplate`:
 
 ```mermaid
 flowchart LR
-    Client["React Frontend / Swagger UI"] --> Security["Security & JWT Filter"]
+    Client["React Frontend / Swagger UI"] --> Security["Security & Multi-Role JWT Filter"]
     Security --> Controller["Controller Layer (@RestController)"]
     Controller --> Service["Service Layer (Business Logic & Transactions)"]
     Service --> Repository["Repository Layer (JdbcTemplate SQL)"]
@@ -23,32 +23,37 @@ flowchart LR
 ```text
 com.trentoviva.backend/
 ├── config/          # CorsConfig, SecurityConfig, JwtAuthenticationFilter, WebMvcConfig (uploads)
-├── model/           # Domain models & Enums (UserRole, SpaceStatus, BookingStatus, etc.)
+├── model/           # Domain models & Enums (User, UserRole, SpaceStatus, BookingStatus, etc.)
 ├── dto/             # Request/Response payloads (AuthResponse, QuoteRequest, ErrorResponse, etc.)
 ├── repository/      # SQLite data access classes using JdbcTemplate
-├── service/         # Business rules (split-fee math, anti-overbooking, PDF generation, GDPR)
-├── controller/      # REST endpoints matching static/openapi.yaml
+├── service/         # Business rules (multi-role auth, split-fee math, anti-overbooking, PDF generation, GDPR)
+├── controller/      # REST endpoints
 └── exception/       # Custom exceptions + @RestControllerAdvice global handler
 ```
 
 ---
 
-## 2. Parallel Workstreams (Team Split)
+## 2. Multi-Role Security & Authorization
 
-To avoid merge conflicts, the backend is partitioned into four independent feature modules built on top of the shared `config/`, `model/`, and `exception/` foundation:
-
-| Module | Scope & Endpoints | Key Classes |
-| :--- | :--- | :--- |
-| **1. Auth & Users** | `/api/auth/*`, `/api/users/*`, JWT, BCrypt, GDPR anonymization | `AuthController`, `UserController`, `AuthService`, `UserRepository`[cite: 1] |
-| **2. Spaces & Admin** | `/api/spaces/*`, `/api/admin/spaces/*`, local file upload (max 5 photos, 2MB) | `SpaceController`, `AdminSpaceController`, `SpaceService`, `SpaceRepository`[cite: 2] |
-| **3. Bookings & Payments** | `/api/bookings/*`, `/api/payments/stripe/*`, split fees (`+10%`/`-5%`), contract PDF | `BookingController`, `PaymentController`, `BookingService`, `BookingRepository`[cite: 3, 4] |
-| **4. Events, Reviews & Analytics** | `/api/events/*`, favorites, `/api/bookings/{id}/reviews`, `/api/reports/*`, `/api/analytics/*` | `EventController`, `ReviewController`, `AnalyticsController`, `ReportService`[cite: 4, 5, 6] |
+* **JWT Claims & Authorities:** `JwtService` embeds both `role` (primary role) and `roles` (full list of active `UserRole` values). On each authenticated request, `JwtAuthenticationFilter` loads the user's current roles from SQLite and populates Spring Security `GrantedAuthority` entries (`ROLE_CITIZEN`, `ROLE_CREATOR`, `ROLE_LANDLORD`, `ROLE_ADMIN`, `ROLE_PUBLIC_ENTITY`).
+* **Dynamic Role Extension:** Users registered as `CITIZEN` can enable `CREATOR` and/or `LANDLORD` via `POST /api/users/me/roles` without creating separate accounts.
 
 ---
 
-## 3. Standard Error Handling (`ErrorResponse`)
+## 3. Feature Modules
 
-All exceptions must be caught by `GlobalExceptionHandler` (`@RestControllerAdvice`) and serialized to match the `ErrorResponse` schema in `openapi.yaml`:
+| Module | Scope & Endpoints | Key Classes |
+| --- | --- | --- |
+| **1. Auth & Users** | `/api/auth/*`, `/api/users/me`, `/api/users/me/roles`, JWT, BCrypt, GDPR anonymization | `AuthController`, `UserController`, `AuthService`, `UserRepository` |
+| **2. Spaces & Admin** | `/api/spaces/*`, `/api/admin/spaces/*`, local file upload (max 5 photos, 2MB) | `SpaceController`, `AdminSpaceController`, `SpaceService`, `SpaceRepository` |
+| **3. Bookings & Payments** | `/api/bookings/*` (`?asRole=`), `/api/payments/stripe/*`, split fees (`+10%`/`-5%`), contract OTP & PDF | `BookingController`, `PaymentController`, `BookingService`, `BookingRepository` |
+| **4. Events, Reviews & Analytics** | `/api/events/*`, favorites, `/api/bookings/{id}/reviews`, `/api/reports/*`, `/api/analytics/*` | `EventController`, `ReviewController`, `AnalyticsController`, `ReportService` |
+
+---
+
+## 4. Standard Error Handling (`ErrorResponse`)
+
+All exceptions are caught by `GlobalExceptionHandler` (`@RestControllerAdvice`) and serialized to match the `ErrorResponse` schema:
 
 ```json
 {
@@ -57,20 +62,20 @@ All exceptions must be caught by `GlobalExceptionHandler` (`@RestControllerAdvic
   "error": "DATE_OVERLAP",
   "message": "Selected dates overlap with an existing booking for this space."
 }
+
 ```
 
 ### Standard HTTP Status Mapping
-- **`400 Bad Request`**: Invalid input fields, duration outside 1–30 days, file > 2MB or > 5 photos[cite: 2, 7].
-- **`401 Unauthorized`**: Missing, expired, or invalid JWT token / wrong login credentials[cite: 1].
-- **`403 Forbidden`**: Role mismatch (e.g. `CITIZEN` calling `/api/admin/*`) or accessing another user's private resource[cite: 2, 7].
+- **`400 Bad Request`**: Invalid input fields, duration outside 1–30 days, missing `taxCodeOrVat` on role activation, self-booking attempt, file > 2MB or > 5 photos.
+- **`401 Unauthorized`**: Missing, expired, or invalid JWT token / wrong login credentials.
+- **`403 Forbidden`**: Role mismatch (e.g. non-`ADMIN` calling `/api/admin/*`) or accessing another user's private resource.
 - **`404 Not Found`**: Entity ID does not exist in SQLite.
-- **`409 Conflict`**: Double-booking date overlap, duplicate email on register, or deleting a space with active bookings[cite: 1, 3, 7].
+- **`409 Conflict`**: Double-booking date overlap, duplicate email on register, or deleting a space with active bookings.
 
 ---
 
-## 4. Git & Collaboration Rules
+## 5. Git & Collaboration Rules
 
-- **Branching:** Never push directly to `main`. Create feature branches per module (e.g. `feat/backend-auth`, `feat/backend-spaces`, `feat/frontend-map`).
-- **Pull Requests:** Require at least 1 peer review before merging into `main`.
-- **Database Sync:** Never commit `*.db` or `*.sqlite` files. Any schema change must be updated in `backend/src/main/resources/schema.sql` and communicated to the team.
-- **API Contract Sync:** Any endpoint or payload change must be reflected in `backend/src/main/resources/static/openapi.yaml` before opening a PR.
+- **Database Sync:** Never commit `*.db` or `*.sqlite` files. Any schema change must be reflected in `backend/src/main/resources/schema.sql`.
+- **Secrets Protection:** Never commit `.env` files or API keys (`VITE_CARTO_API_KEY`, Stripe keys); keep only `.env.example` templates in version control.
+- **API Contract Sync:** Any endpoint or payload change must be reflected in `backend/src/main/resources/static/openapi.yaml` and `docs/`.
