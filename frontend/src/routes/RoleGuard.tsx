@@ -7,7 +7,7 @@ interface RoleGuardProps {
 }
 
 export function RoleGuard({ allowedRoles }: RoleGuardProps) {
-  const { user, loading, isAuthenticated } = useAuth()
+  const { user, loading, isAuthenticated, hasRole } = useAuth()
 
   if (loading) {
     return (
@@ -23,7 +23,7 @@ export function RoleGuard({ allowedRoles }: RoleGuardProps) {
     return <Navigate to="/login" replace />
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  if (allowedRoles && !allowedRoles.some((r) => hasRole(r))) {
     return <Navigate to={getHomeRouteForRole(user.role)} replace />
   }
 

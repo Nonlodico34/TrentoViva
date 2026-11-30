@@ -1,24 +1,28 @@
 package com.trentoviva.backend.service;
 
-import com.trentoviva.backend.dto.AuthDtos.*;
-import com.trentoviva.backend.exception.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.trentoviva.backend.dto.AuthDtos.*;
+import com.trentoviva.backend.exception.ApiException;
 import com.trentoviva.backend.model.User;
 import com.trentoviva.backend.model.UserRole;
+import com.trentoviva.backend.repository.ReviewRepository;
+import com.trentoviva.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.Optional;
-import com.trentoviva.backend.repository.ReviewRepository;
-import com.trentoviva.backend.repository.UserRepository;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
+import java.util.Set;
 
 @Service
 public class AuthService {
@@ -39,6 +43,9 @@ public class AuthService {
     }
 
     public AuthResponse register(RegisterRequest req) {
+        if (req.role() == UserRole.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE", "Cannot self-register as ADMIN");
+        }
         if (userRepository.existsByEmail(req.email())) {
             throw new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS", "Email is already registered");
         }
@@ -69,6 +76,33 @@ public class AuthService {
         return new AuthResponse(token, toProfile(user));
     }
 
+    public AuthResponse enableRole(Long userId, EnableRoleRequest req) {
+        if (req.role() != UserRole.CREATOR && req.role() != UserRole.LANDLORD && req.role() != UserRole.CITIZEN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE", "Only CITIZEN, CREATOR or LANDLORD roles can be self-enabled");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
+
+        String taxCode = (req.taxCodeOrVat() != null && !req.taxCodeOrVat().isBlank())
+                ? req.taxCodeOrVat().trim()
+                : user.getTaxCodeOrVat();
+
+        if ((req.role() == UserRole.CREATOR || req.role() == UserRole.LANDLORD)
+                && (taxCode == null || taxCode.isBlank())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "TAX_CODE_REQUIRED", "Codice Fiscale o Partita IVA obbligatori per attivare il profilo Creatore o Proprietario");
+        }
+
+        Set<UserRole> updatedRoles = new LinkedHashSet<>(user.getRoles());
+        updatedRoles.add(UserRole.CITIZEN);
+        updatedRoles.add(req.role());
+
+        userRepository.updateRoles(userId, updatedRoles, taxCode);
+        User refreshed = userRepository.findById(userId).orElseThrow();
+        String token = jwtService.generateToken(refreshed);
+        return new AuthResponse(token, toProfile(refreshed));
+    }
+
     public UserProfileResponse getMyProfile(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
@@ -96,6 +130,7 @@ public class AuthService {
                 u.getId(),
                 u.getEmail(),
                 u.getRole(),
+                new ArrayList<>(u.getRoles()),
                 u.getFullName(),
                 u.getPhone(),
                 u.getBio(),

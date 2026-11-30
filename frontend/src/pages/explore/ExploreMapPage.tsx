@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { eventsApi } from '../../api/events.api'
 import { spacesApi } from '../../api/spaces.api'
 import type { EventResponse, SpaceResponse } from '../../api/types'
-import { LogoTrentoViva } from '../../components/common/LogoTrentoViva'
+import { AppNavbar } from '../../components/layout/AppNavbar'
 import { MapPreviewCard } from '../../components/map/MapPreviewCard'
 import { TrentoMap, type MapPinItem } from '../../components/map/TrentoMap'
 import { useAuth } from '../../context/context-defs'
@@ -11,7 +11,7 @@ import { useAuth } from '../../context/context-defs'
 type QuickFilter = 'ALL' | 'POPUP_SHOP' | 'EVENTS' | 'SPACES'
 
 export function ExploreMapPage() {
-  const { user, isAuthenticated } = useAuth()
+  const { isAuthenticated } = useAuth()
 
   const [events, setEvents] = useState<EventResponse[]>([])
   const [spaces, setSpaces] = useState<SpaceResponse[]>([])
@@ -83,45 +83,8 @@ export function ExploreMapPage() {
 
   return (
     <div className="min-vh-100 d-flex flex-column">
-      {/* Top Navbar */}
-      <nav className="navbar bg-white shadow-sm px-3" style={{ zIndex: 1030 }}>
-        <div className="container-fluid">
-          <Link className="navbar-brand" to="/">
-            <LogoTrentoViva size={34} />
-          </Link>
+      <AppNavbar />
 
-          <div className="d-flex align-items-center gap-2">
-            <Link to="/explore" className="btn btn-outline-primary btn-sm">
-              <i className="bi bi-list-ul me-1" /> Vista Elenco
-            </Link>
-
-            {isAuthenticated && user ? (
-              <Link
-                to={
-                  user.role === 'LANDLORD'
-                    ? '/landlord/dashboard'
-                    : user.role === 'ADMIN'
-                      ? '/admin/validation'
-                      : user.role === 'PUBLIC_ENTITY'
-                        ? '/municipality/dashboard'
-                        : user.role === 'CREATOR'
-                          ? '/creator/bookings'
-                          : '/profile'
-                }
-                className="btn btn-primary btn-sm"
-              >
-                <i className="bi bi-person-circle me-1" /> Area Personale
-              </Link>
-            ) : (
-              <Link to="/login" className="btn btn-primary btn-sm">
-                Accedi
-              </Link>
-            )}
-          </div>
-        </div>
-      </nav>
-
-      {/* Map Canvas & Floating Controls */}
       <div className="tv-map-shell flex-grow-1">
         <div className="tv-map-overlay-top">
           <div className="input-group shadow rounded-pill bg-white overflow-hidden mb-2 px-2 py-1">
@@ -219,7 +182,6 @@ export function ExploreMapPage() {
         )}
       </div>
 
-      {/* Mobile Bottom Nav */}
       <nav className="tv-mobile-bottom-nav d-lg-none">
         <div className="container d-flex justify-content-around">
           <NavLink className="nav-link" to="/">

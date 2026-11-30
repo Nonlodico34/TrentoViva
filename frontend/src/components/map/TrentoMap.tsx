@@ -1,5 +1,6 @@
 import L from 'leaflet'
-import { MapContainer, Marker, TileLayer } from 'react-leaflet'
+import { useEffect } from 'react'
+import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet'
 import type { EventResponse, SpaceResponse } from '../../api/types'
 
 export type MapPinItem =
@@ -9,49 +10,71 @@ export type MapPinItem =
 interface TrentoMapProps {
   items: MapPinItem[]
   onSelect: (item: MapPinItem) => void
+  center?: [number, number]
+  zoom?: number
 }
 
 const TRENTO_CENTER: [number, number] = [46.0679, 11.1211]
 
-const eventIcon = L.divIcon({
-  className: '',
-  html: '<div class="tv-pin-badge pin-event"><i class="bi bi-shop-window"></i></div>',
-  iconSize: [34, 34],
-  iconAnchor: [17, 34],
-})
+const CARTO_API_KEY = import.meta.env.VITE_CARTO_API_KEY as string | undefined
+const TILE_URL = CARTO_API_KEY
+  ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_API_KEY)}`
+  : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
 
-const spaceIcon = L.divIcon({
-  className: '',
-  html: '<div class="tv-pin-badge pin-space"><i class="bi bi-building"></i></div>',
-  iconSize: [34, 34],
-  iconAnchor: [17, 34],
-})
+function createPinIcon(kind: 'EVENT' | 'SPACE'): L.DivIcon {
+  const isEvent = kind === 'EVENT'
+  const bg = isEvent ? '#FF5722' : '#37474F'
+  const glyph = isEvent ? 'bi-stars' : 'bi-shop-window'
+  return L.divIcon({
+    className: 'tv-custom-leaflet-pin',
+    html: `<div style="
+      width:36px;height:36px;border-radius:50%;
+      background:${bg};color:#fff;
+      display:flex;align-items:center;justify-content:center;
+      border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.28);
+      font-size:15px;">
+      <i class="bi ${glyph}"></i>
+    </div>`,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+  })
+}
 
-export function TrentoMap({ items, onSelect }: TrentoMapProps) {
+const eventIcon = createPinIcon('EVENT')
+const spaceIcon = createPinIcon('SPACE')
+
+function RecenterHelper({ center }: { center: [number, number] }) {
+  const map = useMap()
+  useEffect(() => {
+    map.setView(center)
+  }, [center, map])
+  return null
+}
+
+export function TrentoMap({ items, onSelect, center = TRENTO_CENTER, zoom = 14 }: TrentoMapProps) {
   return (
     <MapContainer
-      center={TRENTO_CENTER}
-      zoom={15}
-      style={{ height: '100%', width: '100%' }}
+      center={center}
+      zoom={zoom}
+      className="w-100 h-100"
       zoomControl={false}
+      scrollWheelZoom
     >
+      <RecenterHelper center={center} />
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        url={TILE_URL}
       />
-      {items.map((item) => {
-        const key = `${item.kind}-${item.data.id}`
-        return (
-          <Marker
-            key={key}
-            position={[item.data.latitude, item.data.longitude]}
-            icon={item.kind === 'EVENT' ? eventIcon : spaceIcon}
-            eventHandlers={{
-              click: () => onSelect(item),
-            }}
-          />
-        )
-      })}
+      {items.map((item) => (
+        <Marker
+          key={`${item.kind}-${item.data.id}`}
+          position={[item.data.latitude, item.data.longitude]}
+          icon={item.kind === 'EVENT' ? eventIcon : spaceIcon}
+          eventHandlers={{
+            click: () => onSelect(item),
+          }}
+        />
+      ))}
     </MapContainer>
   )
 }

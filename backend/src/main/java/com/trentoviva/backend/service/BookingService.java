@@ -12,17 +12,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import java.security.SecureRandom;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class BookingService {
@@ -143,21 +145,41 @@ public class BookingService {
         return toResponse(saved, creatorId);
     }
 
-    public List<BookingResponse> listMyBookings(Long userId, UserRole role) {
-        List<Booking> bookings = (role == UserRole.LANDLORD)
-                ? bookingRepository.findByLandlordId(userId)
-                : bookingRepository.findByCreatorId(userId);
+    public List<BookingResponse> listMyBookings(Long userId, Set<UserRole> roles, UserRole asRole) {
+        if (asRole == UserRole.LANDLORD) {
+            return bookingRepository.findByLandlordId(userId).stream().map(b -> toResponse(b, userId)).toList();
+        }
+        if (asRole == UserRole.CREATOR) {
+            return bookingRepository.findByCreatorId(userId).stream().map(b -> toResponse(b, userId)).toList();
+        }
 
-        return bookings.stream().map(b -> toResponse(b, userId)).toList();
+        Map<Long, Booking> merged = new LinkedHashMap<>();
+        if (roles.contains(UserRole.CREATOR)) {
+            for (Booking b : bookingRepository.findByCreatorId(userId)) {
+                merged.put(b.getId(), b);
+            }
+        }
+        if (roles.contains(UserRole.LANDLORD)) {
+            for (Booking b : bookingRepository.findByLandlordId(userId)) {
+                merged.put(b.getId(), b);
+            }
+        }
+        if (merged.isEmpty()) {
+            for (Booking b : bookingRepository.findByCreatorId(userId)) {
+                merged.put(b.getId(), b);
+            }
+        }
+
+        return new ArrayList<>(merged.values()).stream().map(b -> toResponse(b, userId)).toList();
     }
 
-    public BookingResponse getBookingDetails(Long bookingId, Long requesterId, UserRole role) {
-        Booking booking = loadAuthorizedBooking(bookingId, requesterId, role);
+    public BookingResponse getBookingDetails(Long bookingId, Long requesterId, Set<UserRole> roles) {
+        Booking booking = loadAuthorizedBooking(bookingId, requesterId, roles);
         return toResponse(booking, requesterId);
     }
 
-    public ContractPreviewResponse getContractPreview(Long bookingId, Long requesterId, UserRole role) {
-        loadAuthorizedBooking(bookingId, requesterId, role);
+    public ContractPreviewResponse getContractPreview(Long bookingId, Long requesterId, Set<UserRole> roles) {
+        loadAuthorizedBooking(bookingId, requesterId, roles);
         Contract contract = bookingRepository.findContractByBookingId(bookingId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CONTRACT_NOT_FOUND", "Contract not found"));
         return new ContractPreviewResponse(bookingId, contract.getContractText(), contract.isAcceptedByCreator());
@@ -228,8 +250,8 @@ public class BookingService {
         return toResponse(updated, creatorId);
     }
 
-    public byte[] generateBookingDocumentPdf(Long bookingId, Long requesterId, UserRole role) {
-        Booking booking = loadAuthorizedBooking(bookingId, requesterId, role);
+    public byte[] generateBookingDocumentPdf(Long bookingId, Long requesterId, Set<UserRole> roles) {
+        Booking booking = loadAuthorizedBooking(bookingId, requesterId, roles);
         Contract contract = bookingRepository.findContractByBookingId(bookingId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CONTRACT_NOT_FOUND", "Contract not found"));
 
@@ -257,8 +279,8 @@ public class BookingService {
     }
 
     @Transactional
-    public BookingResponse cancelBooking(Long bookingId, Long requesterId, UserRole role, String reason) {
-        Booking booking = loadAuthorizedBooking(bookingId, requesterId, role);
+    public BookingResponse cancelBooking(Long bookingId, Long requesterId, Set<UserRole> roles, String reason) {
+        Booking booking = loadAuthorizedBooking(bookingId, requesterId, roles);
 
         if (booking.getStatus() == BookingStatus.CANCELLED
                 || booking.getStatus() == BookingStatus.REFUNDED
@@ -283,7 +305,7 @@ public class BookingService {
         return toResponse(updated, requesterId);
     }
 
-    private Booking loadAuthorizedBooking(Long bookingId, Long requesterId, UserRole role) {
+    private Booking loadAuthorizedBooking(Long bookingId, Long requesterId, Set<UserRole> roles) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND", "Booking not found"));
 
@@ -292,7 +314,7 @@ public class BookingService {
 
         boolean isCreator = booking.getCreatorId().equals(requesterId);
         boolean isLandlord = space.getLandlordId().equals(requesterId);
-        boolean isAdmin = role == UserRole.ADMIN;
+        boolean isAdmin = roles.contains(UserRole.ADMIN);
 
         if (!isCreator && !isLandlord && !isAdmin) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have access to this booking");
@@ -371,5 +393,3 @@ public class BookingService {
         );
     }
 }
-
-

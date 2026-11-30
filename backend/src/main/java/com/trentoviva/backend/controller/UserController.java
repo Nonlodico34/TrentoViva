@@ -2,6 +2,7 @@ package com.trentoviva.backend.controller;
 
 import com.trentoviva.backend.dto.AuthDtos.*;
 import com.trentoviva.backend.service.AuthService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -26,6 +27,12 @@ public class UserController {
     public ResponseEntity<UserProfileResponse> updateMe(Authentication auth, @RequestBody UpdateUserRequest request) {
         Long userId = (Long) auth.getPrincipal();
         return ResponseEntity.ok(authService.updateMyProfile(userId, request));
+    }
+
+    @PostMapping("/me/roles")
+    public ResponseEntity<AuthResponse> enableRole(Authentication auth, @Valid @RequestBody EnableRoleRequest request) {
+        Long userId = (Long) auth.getPrincipal();
+        return ResponseEntity.ok(authService.enableRole(userId, request));
     }
 
     @DeleteMapping("/me")

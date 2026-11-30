@@ -1,5 +1,6 @@
 package com.trentoviva.backend.config;
 
+import com.trentoviva.backend.model.User;
 import com.trentoviva.backend.repository.UserRepository;
 import com.trentoviva.backend.service.JwtService;
 import io.jsonwebtoken.Claims;
@@ -15,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -40,17 +42,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Claims claims = jwtService.parseClaims(token);
                 Long userId = Long.parseLong(claims.getSubject());
 
-                if (userRepository.findById(userId).isEmpty()) {
+                Optional<User> userOpt = userRepository.findById(userId);
+                if (userOpt.isEmpty()) {
                     SecurityContextHolder.clearContext();
                     filterChain.doFilter(request, response);
                     return;
                 }
 
-                String role = claims.get("role", String.class);
+                User user = userOpt.get();
+                List<SimpleGrantedAuthority> authorities = user.getRoles().stream()
+                        .map(r -> new SimpleGrantedAuthority("ROLE_" + r.name()))
+                        .toList();
+
                 var auth = new UsernamePasswordAuthenticationToken(
                         userId,
                         null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + role))
+                        authorities
                 );
                 SecurityContextHolder.getContext().setAuthentication(auth);
             } catch (Exception ignored) {

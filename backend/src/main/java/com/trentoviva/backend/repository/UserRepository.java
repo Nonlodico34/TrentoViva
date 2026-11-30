@@ -2,6 +2,7 @@ package com.trentoviva.backend.repository;
 
 import com.trentoviva.backend.model.User;
 import com.trentoviva.backend.model.UserRole;
+import jakarta.annotation.PostConstruct;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -10,7 +11,10 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.util.LinkedHashSet;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Repository
 public class UserRepository {
@@ -21,6 +25,16 @@ public class UserRepository {
         this.jdbc = jdbc;
     }
 
+    @PostConstruct
+    public void ensureRolesColumn() {
+        try {
+            jdbc.execute("ALTER TABLE users ADD COLUMN roles TEXT");
+        } catch (Exception ignored) {
+            // Column already exists
+        }
+        jdbc.update("UPDATE users SET roles = role WHERE roles IS NULL OR TRIM(roles) = ''");
+    }
+
     private final RowMapper<User> userMapper = (rs, rowNum) -> {
         User u = new User();
         u.setId(rs.getLong("id"));
@@ -28,7 +42,25 @@ public class UserRepository {
         u.setPasswordHash(rs.getString("password_hash"));
         u.setOauthProvider(rs.getString("oauth_provider"));
         u.setOauthId(rs.getString("oauth_id"));
-        u.setRole(UserRole.valueOf(rs.getString("role")));
+        UserRole primaryRole = UserRole.valueOf(rs.getString("role"));
+        u.setRole(primaryRole);
+
+        Set<UserRole> parsedRoles = new LinkedHashSet<>();
+        parsedRoles.add(primaryRole);
+        String rawRoles = rs.getString("roles");
+        if (rawRoles != null && !rawRoles.isBlank()) {
+            for (String token : rawRoles.split(",")) {
+                String trimmed = token.trim();
+                if (!trimmed.isEmpty()) {
+                    try {
+                        parsedRoles.add(UserRole.valueOf(trimmed));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            }
+        }
+        u.setRoles(parsedRoles);
+
         u.setFullName(rs.getString("full_name"));
         u.setPhone(rs.getString("phone"));
         u.setBio(rs.getString("bio"));
@@ -65,9 +97,17 @@ public class UserRepository {
     }
 
     public User save(User user) {
+        Set<UserRole> allRoles = new LinkedHashSet<>(user.getRoles());
+        allRoles.add(user.getRole());
+        if (user.getRole() == UserRole.CREATOR || user.getRole() == UserRole.LANDLORD) {
+            allRoles.add(UserRole.CITIZEN);
+        }
+        user.setRoles(allRoles);
+        String serializedRoles = serializeRoles(allRoles);
+
         String sql = """
-            INSERT INTO users (email, password_hash, oauth_provider, oauth_id, role, full_name, phone, avatar_url, tax_code_or_vat)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO users (email, password_hash, oauth_provider, oauth_id, role, roles, full_name, phone, avatar_url, tax_code_or_vat)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(con -> {
@@ -77,10 +117,11 @@ public class UserRepository {
             ps.setString(3, user.getOauthProvider() != null ? user.getOauthProvider() : "LOCAL");
             ps.setString(4, user.getOauthId());
             ps.setString(5, user.getRole().name());
-            ps.setString(6, user.getFullName());
-            ps.setString(7, user.getPhone());
-            ps.setString(8, user.getAvatarUrl());
-            ps.setString(9, user.getTaxCodeOrVat());
+            ps.setString(6, serializedRoles);
+            ps.setString(7, user.getFullName());
+            ps.setString(8, user.getPhone());
+            ps.setString(9, user.getAvatarUrl());
+            ps.setString(10, user.getTaxCodeOrVat());
             return ps;
         }, keyHolder);
 
@@ -89,6 +130,18 @@ public class UserRepository {
             user.setId(key.longValue());
         }
         return user;
+    }
+
+    public void updateRoles(Long userId, Set<UserRole> roles, String taxCodeOrVat) {
+        String serialized = serializeRoles(roles);
+        String sql = """
+            UPDATE users
+            SET roles = ?,
+                tax_code_or_vat = COALESCE(?, tax_code_or_vat),
+                updated_at = datetime('now')
+            WHERE id = ? AND is_deleted = 0
+            """;
+        jdbc.update(sql, serialized, taxCodeOrVat, userId);
     }
 
     public void updateProfile(Long userId, String fullName, String phone, String bio, String avatarUrl, String taxCodeOrVat) {
@@ -121,5 +174,9 @@ public class UserRepository {
             WHERE id = ?
             """;
         jdbc.update(sql, userId);
+    }
+
+    private String serializeRoles(Set<UserRole> roles) {
+        return roles.stream().map(Enum::name).collect(Collectors.joining(","));
     }
 }

@@ -1,5 +1,11 @@
 import { createContext, useContext } from 'react'
-import type { LoginRequest, RegisterRequest, UserProfile, UserRole } from '../api/types'
+import type {
+  EnableRoleRequest,
+  LoginRequest,
+  RegisterRequest,
+  UserProfile,
+  UserRole,
+} from '../api/types'
 
 export type ToastVariant = 'success' | 'danger' | 'warning' | 'info'
 
@@ -21,8 +27,10 @@ export interface AuthContextValue {
   user: UserProfile | null
   loading: boolean
   isAuthenticated: boolean
+  hasRole: (role: UserRole) => boolean
   login: (payload: LoginRequest) => Promise<UserProfile>
   register: (payload: RegisterRequest) => Promise<UserProfile>
+  enableRole: (payload: EnableRoleRequest) => Promise<UserProfile>
   logout: () => Promise<void>
   refreshProfile: () => Promise<void>
   deleteAccount: () => Promise<void>
@@ -37,6 +45,14 @@ export function useAuth(): AuthContextValue {
     throw new Error('useAuth must be used within AuthProvider')
   }
   return ctx
+}
+
+export function userHasRole(user: UserProfile | null, role: UserRole): boolean {
+  if (!user) return false
+  if (user.roles && user.roles.length > 0) {
+    return user.roles.includes(role)
+  }
+  return user.role === role
 }
 
 export function getHomeRouteForRole(role?: UserRole): string {

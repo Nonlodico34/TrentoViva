@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { BookingQuoteRequest, BookingQuoteResponse, BookingResponse } from './types'
+import type { BookingQuoteRequest, BookingQuoteResponse, BookingResponse, UserRole } from './types'
 
 export interface ContractPreviewResponse {
   bookingId: number
@@ -24,8 +24,10 @@ export const bookingsApi = {
     return data
   },
 
-  async getMyBookings(): Promise<BookingResponse[]> {
-    const { data } = await apiClient.get<BookingResponse[]>('/bookings/me')
+  async getMyBookings(asRole?: UserRole): Promise<BookingResponse[]> {
+    const { data } = await apiClient.get<BookingResponse[]>('/bookings/me', {
+      params: asRole ? { asRole } : undefined,
+    })
     return data
   },
 

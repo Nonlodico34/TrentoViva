@@ -1,5 +1,8 @@
 package com.trentoviva.backend.model;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 public class User {
     private Long id;
     private String email;
@@ -7,6 +10,7 @@ public class User {
     private String oauthProvider;
     private String oauthId;
     private UserRole role;
+    private Set<UserRole> roles = new LinkedHashSet<>();
     private String fullName;
     private String phone;
     private String bio;
@@ -26,8 +30,33 @@ public class User {
     public void setOauthProvider(String oauthProvider) { this.oauthProvider = oauthProvider; }
     public String getOauthId() { return oauthId; }
     public void setOauthId(String oauthId) { this.oauthId = oauthId; }
+
     public UserRole getRole() { return role; }
-    public void setRole(UserRole role) { this.role = role; }
+    public void setRole(UserRole role) {
+        this.role = role;
+        if (role != null) {
+            this.roles.add(role);
+        }
+    }
+
+    public Set<UserRole> getRoles() {
+        if (roles.isEmpty() && role != null) {
+            roles.add(role);
+        }
+        return roles;
+    }
+
+    public void setRoles(Set<UserRole> roles) {
+        this.roles = (roles != null) ? new LinkedHashSet<>(roles) : new LinkedHashSet<>();
+        if (this.role != null) {
+            this.roles.add(this.role);
+        }
+    }
+
+    public boolean hasRole(UserRole target) {
+        return getRoles().contains(target);
+    }
+
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
     public String getPhone() { return phone; }

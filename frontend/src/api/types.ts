@@ -33,6 +33,7 @@ export interface UserProfile {
   id: number
   email: string
   role: UserRole
+  roles?: UserRole[]
   fullName: string
   phone?: string
   bio?: string
@@ -73,6 +74,11 @@ export interface UpdateUserRequest {
   phone?: string
   bio?: string
   avatarUrl?: string
+  taxCodeOrVat?: string
+}
+
+export interface EnableRoleRequest {
+  role: UserRole
   taxCodeOrVat?: string
 }
 

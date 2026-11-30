@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
+
 public final class AuthDtos {
     private AuthDtos() {}
 
@@ -31,10 +33,16 @@ public final class AuthDtos {
             String taxCodeOrVat
     ) {}
 
+    public record EnableRoleRequest(
+            @NotNull UserRole role,
+            String taxCodeOrVat
+    ) {}
+
     public record UserProfileResponse(
             Long id,
             String email,
             UserRole role,
+            List<UserRole> roles,
             String fullName,
             String phone,
             String bio,

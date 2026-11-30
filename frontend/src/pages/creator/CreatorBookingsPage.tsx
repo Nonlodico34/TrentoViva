@@ -23,7 +23,7 @@ export function CreatorBookingsPage() {
   useEffect(() => {
     let active = true
     Promise.all([
-      bookingsApi.getMyBookings(),
+      bookingsApi.getMyBookings('CREATOR'),
       spacesApi.listPublicSpaces().catch(() => [] as SpaceResponse[]),
     ])
       .then(([bkList, spList]) => {

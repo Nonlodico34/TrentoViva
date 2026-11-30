@@ -14,7 +14,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -42,10 +44,13 @@ public class BookingController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<List<BookingResponse>> myBookings(Authentication auth) {
+    public ResponseEntity<List<BookingResponse>> myBookings(
+            Authentication auth,
+            @RequestParam(required = false) UserRole asRole
+    ) {
         Long userId = (Long) auth.getPrincipal();
-        UserRole role = extractRole(auth);
-        return ResponseEntity.ok(bookingService.listMyBookings(userId, role));
+        Set<UserRole> roles = extractRoles(auth);
+        return ResponseEntity.ok(bookingService.listMyBookings(userId, roles, asRole));
     }
 
     @GetMapping("/{id}")
@@ -54,8 +59,8 @@ public class BookingController {
             Authentication auth
     ) {
         Long userId = (Long) auth.getPrincipal();
-        UserRole role = extractRole(auth);
-        return ResponseEntity.ok(bookingService.getBookingDetails(id, userId, role));
+        Set<UserRole> roles = extractRoles(auth);
+        return ResponseEntity.ok(bookingService.getBookingDetails(id, userId, roles));
     }
 
     @GetMapping("/{id}/contract/preview")
@@ -64,8 +69,8 @@ public class BookingController {
             Authentication auth
     ) {
         Long userId = (Long) auth.getPrincipal();
-        UserRole role = extractRole(auth);
-        return ResponseEntity.ok(bookingService.getContractPreview(id, userId, role));
+        Set<UserRole> roles = extractRoles(auth);
+        return ResponseEntity.ok(bookingService.getContractPreview(id, userId, roles));
     }
 
     @PostMapping("/{id}/contract/otp")
@@ -100,8 +105,8 @@ public class BookingController {
             Authentication auth
     ) {
         Long userId = (Long) auth.getPrincipal();
-        UserRole role = extractRole(auth);
-        byte[] pdf = bookingService.generateBookingDocumentPdf(id, userId, role);
+        Set<UserRole> roles = extractRoles(auth);
+        byte[] pdf = bookingService.generateBookingDocumentPdf(id, userId, roles);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"booking-" + id + "-documents.pdf\"")
                 .body(pdf);
@@ -114,18 +119,22 @@ public class BookingController {
             @RequestBody(required = false) CancelBookingRequest request
     ) {
         Long userId = (Long) auth.getPrincipal();
-        UserRole role = extractRole(auth);
+        Set<UserRole> roles = extractRoles(auth);
         String reason = request != null ? request.reason() : null;
-        return ResponseEntity.ok(bookingService.cancelBooking(id, userId, role, reason));
+        return ResponseEntity.ok(bookingService.cancelBooking(id, userId, roles, reason));
     }
 
-    private UserRole extractRole(Authentication auth) {
+    private Set<UserRole> extractRoles(Authentication auth) {
+        Set<UserRole> roles = new LinkedHashSet<>();
         for (GrantedAuthority ga : auth.getAuthorities()) {
             String authority = ga.getAuthority();
             if (authority.startsWith("ROLE_")) {
-                return UserRole.valueOf(authority.substring(5));
+                roles.add(UserRole.valueOf(authority.substring(5)));
             }
         }
-        return UserRole.CITIZEN;
+        if (roles.isEmpty()) {
+            roles.add(UserRole.CITIZEN);
+        }
+        return roles;
     }
 }

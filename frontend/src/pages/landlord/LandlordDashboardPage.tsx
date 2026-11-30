@@ -17,7 +17,7 @@ export function LandlordDashboardPage() {
   useEffect(() => {
     Promise.all([
       spacesApi.listPublicSpaces().catch(() => [] as SpaceResponse[]),
-      bookingsApi.getMyBookings().catch(() => [] as BookingResponse[]),
+      bookingsApi.getMyBookings('LANDLORD').catch(() => [] as BookingResponse[]),
     ])
       .then(([allSpaces, myBookings]) => {
         const owned = user ? allSpaces.filter((s) => s.landlordId === user.id) : allSpaces

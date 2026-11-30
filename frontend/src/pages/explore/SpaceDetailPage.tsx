@@ -12,7 +12,7 @@ import { useAuth, useToast } from '../../context/context-defs'
 
 export function SpaceDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, hasRole, enableRole } = useAuth()
   const { showToast } = useToast()
   const navigate = useNavigate()
 
@@ -25,6 +25,9 @@ export function SpaceDetailPage() {
   const [quote, setQuote] = useState<BookingQuoteResponse | null>(null)
   const [quoteError, setQuoteError] = useState<string | null>(null)
   const [creatingBooking, setCreatingBooking] = useState(false)
+
+  const [quickTaxCode, setQuickTaxCode] = useState(user?.taxCodeOrVat ?? '')
+  const [enablingCreator, setEnablingCreator] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -41,7 +44,9 @@ export function SpaceDetailPage() {
       .finally(() => setLoading(false))
   }, [id, showToast])
 
-  const canFetchQuote = Boolean(space && startDate && endDate && user?.role === 'CREATOR')
+  const isCreator = hasRole('CREATOR')
+  const isOwnSpace = Boolean(user && space && space.landlordId === user.id)
+  const canFetchQuote = Boolean(space && startDate && endDate && isCreator && !isOwnSpace)
 
   useEffect(() => {
     if (!canFetchQuote || !space) return
@@ -65,6 +70,23 @@ export function SpaceDetailPage() {
 
   const activeQuote = canFetchQuote ? quote : null
   const activeQuoteError = canFetchQuote ? quoteError : null
+
+  const handleEnableCreatorInline = async () => {
+    const cf = quickTaxCode.trim() || user?.taxCodeOrVat?.trim() || ''
+    if (!cf) {
+      showToast('Inserisci il tuo Codice Fiscale o Partita IVA per abilitare gli affitti.', 'warning')
+      return
+    }
+    setEnablingCreator(true)
+    try {
+      await enableRole({ role: 'CREATOR', taxCodeOrVat: cf })
+      showToast('Profilo Creatore attivato! Ora puoi selezionare le date e affittare.', 'success')
+    } catch (err) {
+      showToast(extractApiError(err), 'danger')
+    } finally {
+      setEnablingCreator(false)
+    }
+  }
 
   const handleStartBooking = async () => {
     if (!space || !startDate || !endDate) return
@@ -202,7 +224,15 @@ export function SpaceDetailPage() {
                 <span className="small text-secondary">Affitto flash 1–30 gg</span>
               </div>
 
-              {user?.role === 'CREATOR' ? (
+              {isOwnSpace ? (
+                <div className="alert alert-secondary small mb-0">
+                  Questo locale appartiene al tuo profilo Proprietario. Puoi gestirlo dalla{' '}
+                  <Link to="/landlord/spaces" className="alert-link">
+                    lista dei tuoi immobili
+                  </Link>
+                  .
+                </div>
+              ) : isCreator ? (
                 <>
                   <div className="row g-2 mb-3">
                     <div className="col-6">
@@ -261,15 +291,36 @@ export function SpaceDetailPage() {
                   </button>
                 </>
               ) : isAuthenticated ? (
-                <div className="alert alert-info small mb-0">
-                  Stai navigando come <strong>{user?.role}</strong>. Per prenotare un locale sfitto
-                  è necessario un account con ruolo <strong>Creatore</strong>.
+                <div className="bg-light rounded-3 p-3">
+                  <h3 className="h6 fw-bold mb-1">Vuoi affittare questo spazio?</h3>
+                  <p className="text-secondary small mb-3">
+                    Estendi subito il tuo account al profilo <strong>Creatore</strong> inserendo il
+                    tuo Codice Fiscale o Partita IVA (non serve creare un nuovo account).
+                  </p>
+                  <div className="mb-2">
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Codice Fiscale o P.IVA *"
+                      value={quickTaxCode}
+                      onChange={(e) => setQuickTaxCode(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm w-100 fw-semibold"
+                    disabled={enablingCreator}
+                    onClick={handleEnableCreatorInline}
+                  >
+                    {enablingCreator
+                      ? 'Attivazione in corso...'
+                      : 'Attiva profilo Creatore e prenota'}
+                  </button>
                 </div>
               ) : (
                 <div className="d-grid gap-2">
                   <p className="text-secondary small mb-2">
-                    Accedi con un profilo Creatore per selezionare le date e affittare questo spazio
-                    in 4 click.
+                    Accedi o registrati per affittare questo spazio temporaneo in pochi click.
                   </p>
                   <Link to="/login" className="btn btn-primary">
                     Accedi per prenotare

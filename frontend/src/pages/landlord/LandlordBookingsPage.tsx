@@ -13,7 +13,6 @@ export function LandlordBookingsPage() {
   const [bookings, setBookings] = useState<BookingResponse[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Inline review modal state for Landlord -> Creator
   const [reviewBookingId, setReviewBookingId] = useState<number | null>(null)
   const [rating, setRating] = useState(5)
   const [comment, setComment] = useState('')
@@ -21,7 +20,7 @@ export function LandlordBookingsPage() {
 
   useEffect(() => {
     bookingsApi
-      .getMyBookings()
+      .getMyBookings('LANDLORD')
       .then(setBookings)
       .catch((err) => showToast(extractApiError(err), 'danger'))
       .finally(() => setLoading(false))

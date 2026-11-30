@@ -1,12 +1,12 @@
 import { apiClient } from './client'
 import type {
   AuthResponse,
+  EnableRoleRequest,
   LoginRequest,
   PublicUserProfile,
   RegisterRequest,
   UpdateUserRequest,
   UserProfile,
-  UserRole,
 } from './types'
 
 export const authApi = {
@@ -20,7 +20,7 @@ export const authApi = {
     return data
   },
 
-  async loginWithGoogle(idToken: string, role?: UserRole): Promise<AuthResponse> {
+  async googleOAuth(idToken: string, role?: string): Promise<AuthResponse> {
     const { data } = await apiClient.post<AuthResponse>('/auth/oauth/google', { idToken, role })
     return data
   },
@@ -36,6 +36,11 @@ export const authApi = {
 
   async updateMe(payload: UpdateUserRequest): Promise<UserProfile> {
     const { data } = await apiClient.put<UserProfile>('/users/me', payload)
+    return data
+  },
+
+  async enableRole(payload: EnableRoleRequest): Promise<AuthResponse> {
+    const { data } = await apiClient.post<AuthResponse>('/users/me/roles', payload)
     return data
   },
 
