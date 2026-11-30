@@ -27,6 +27,12 @@ import java.util.Set;
 @Service
 public class AuthService {
 
+    private static final Set<UserRole> SELF_ASSIGNABLE_ROLES = Set.of(
+        UserRole.CITIZEN,
+        UserRole.CREATOR,
+        UserRole.LANDLORD
+    );
+
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final PasswordEncoder passwordEncoder;
@@ -43,9 +49,8 @@ public class AuthService {
     }
 
     public AuthResponse register(RegisterRequest req) {
-        if (req.role() == UserRole.ADMIN) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE", "Cannot self-register as ADMIN");
-        }
+        validateSelfAssignableRole(req.role());
+
         if (userRepository.existsByEmail(req.email())) {
             throw new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS", "Email is already registered");
         }
@@ -77,9 +82,7 @@ public class AuthService {
     }
 
     public AuthResponse enableRole(Long userId, EnableRoleRequest req) {
-        if (req.role() != UserRole.CREATOR && req.role() != UserRole.LANDLORD && req.role() != UserRole.CITIZEN) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE", "Only CITIZEN, CREATOR or LANDLORD roles can be self-enabled");
-        }
+        validateSelfAssignableRole(req.role());
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
@@ -125,6 +128,12 @@ public class AuthService {
         return new PublicUserProfileResponse(user.getId(), user.getFullName(), user.getAvatarUrl(), user.getBio(), summary.averageRating(), summary.reviewsCount());
     }
 
+    private void validateSelfAssignableRole(UserRole role) {
+        if (role == null || !SELF_ASSIGNABLE_ROLES.contains(role)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE", "Role cannot be self-assigned");
+        }
+    }
+
     private UserProfileResponse toProfile(User u) {
         return new UserProfileResponse(
                 u.getId(),
@@ -154,9 +163,7 @@ public class AuthService {
         }
 
         UserRole chosenRole = req.role() != null ? req.role() : UserRole.CITIZEN;
-        if (chosenRole == UserRole.ADMIN) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE", "Cannot self-register as ADMIN via OAuth");
-        }
+        validateSelfAssignableRole(chosenRole);
 
         User newUser = new User();
         newUser.setEmail(info.email());

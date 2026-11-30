@@ -15,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -66,7 +67,7 @@ class BookingServiceTest {
     void calculateQuote_computesSplitFeesAccurately() {
         Space space = sampleFreeSpace(1L, 10L, 100.0);
         String start = LocalDate.now().plusDays(10).toString();
-        String end = LocalDate.now().plusDays(13).toString(); // 4 days inclusive
+        String end = LocalDate.now().plusDays(13).toString();
 
         when(spaceRepository.findById(1L)).thenReturn(Optional.of(space));
         when(bookingRepository.existsOverlappingBooking(1L, start, end)).thenReturn(false);
@@ -101,7 +102,7 @@ class BookingServiceTest {
     void calculateQuote_rejectsDurationAbove30Days() {
         Space space = sampleFreeSpace(1L, 10L, 100.0);
         String start = LocalDate.now().plusDays(5).toString();
-        String end = LocalDate.now().plusDays(35).toString(); // 31 days
+        String end = LocalDate.now().plusDays(35).toString();
 
         when(spaceRepository.findById(1L)).thenReturn(Optional.of(space));
 
@@ -182,7 +183,6 @@ class BookingServiceTest {
         Space space = sampleFreeSpace(1L, 10L, 100.0);
         when(spaceRepository.findById(1L)).thenReturn(Optional.of(space));
 
-        // Less than 48h before startDate -> blocked
         Booking tooLate = new Booking();
         tooLate.setId(60L);
         tooLate.setSpaceId(1L);
@@ -192,11 +192,10 @@ class BookingServiceTest {
         when(bookingRepository.findById(60L)).thenReturn(Optional.of(tooLate));
 
         ApiException lateEx = assertThrows(ApiException.class,
-                () -> bookingService.cancelBooking(60L, 20L, UserRole.CREATOR, "Change of plans"));
+                () -> bookingService.cancelBooking(60L, 20L, Set.of(UserRole.CREATOR), "Change of plans"));
         assertEquals(HttpStatus.CONFLICT, lateEx.getStatus());
         assertEquals("CANCELLATION_WINDOW_EXPIRED", lateEx.getErrorCode());
 
-        // More than 48h before startDate -> refunded and event deactivated
         Booking timely = new Booking();
         timely.setId(61L);
         timely.setSpaceId(1L);
@@ -214,7 +213,7 @@ class BookingServiceTest {
 
         when(bookingRepository.findById(61L)).thenReturn(Optional.of(timely), Optional.of(refunded));
 
-        BookingResponse resp = bookingService.cancelBooking(61L, 20L, UserRole.CREATOR, "Valid cancellation");
+        BookingResponse resp = bookingService.cancelBooking(61L, 20L, Set.of(UserRole.CREATOR), "Valid cancellation");
         assertEquals(BookingStatus.REFUNDED, resp.status());
         verify(paymentService).refundPaymentIntent("pi_test_123");
         verify(bookingRepository).refundBooking(61L, "Valid cancellation");

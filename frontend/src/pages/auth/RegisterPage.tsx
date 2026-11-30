@@ -9,7 +9,7 @@ const SELECTABLE_ROLES: Array<{ value: UserRole; label: string; desc: string }> 
   {
     value: 'CITIZEN',
     label: 'Cittadino / Studente',
-    desc: 'Esplora eventi, salva i preferiti e partecipa ai check-in premiati.',
+    desc: 'Esplora la mappa di Trento, salva gli eventi preferiti e ricevi suggerimenti personalizzati.',
   },
   {
     value: 'CREATOR',
@@ -69,7 +69,9 @@ export function RegisterPage() {
             <LogoTrentoViva size={48} />
           </Link>
           <h2 className="h4 fw-bold mt-3 mb-1">Crea il tuo account</h2>
-          <p className="text-secondary small mb-0">Scegli il tuo ruolo nella community di Trento</p>
+          <p className="text-secondary small mb-0">
+            Scegli il ruolo iniziale (potrai estenderlo in qualsiasi momento dal profilo)
+          </p>
         </div>
 
         {error && (
