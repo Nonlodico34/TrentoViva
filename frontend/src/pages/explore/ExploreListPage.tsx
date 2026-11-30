@@ -4,7 +4,6 @@ import { eventsApi } from '../../api/events.api'
 import { spacesApi } from '../../api/spaces.api'
 import type { EventResponse, SpaceCategory, SpaceResponse } from '../../api/types'
 import { StarRating } from '../../components/common/StarRating'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 
 export function ExploreListPage() {
   const [tab, setTab] = useState<'SPACES' | 'EVENTS'>('SPACES')
@@ -50,7 +49,7 @@ export function ExploreListPage() {
   }
 
   return (
-    <StandardLayout>
+    <>
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
           <h1 className="h3 fw-bold mb-1">Esplora Trento Viva</h1>
@@ -226,6 +225,6 @@ export function ExploreListPage() {
           )}
         </div>
       )}
-    </StandardLayout>
+    </>
   )
 }

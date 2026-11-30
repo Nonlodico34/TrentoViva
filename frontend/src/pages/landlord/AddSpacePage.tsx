@@ -4,9 +4,7 @@ import { extractApiError } from '../../api/client'
 import { spacesApi } from '../../api/spaces.api'
 import type { SpaceCategory } from '../../api/types'
 import { MediaDropzone, type StagedMediaFile } from '../../components/forms/MediaDropzone'
-import { SidebarLayout } from '../../components/layout/SidebarLayout'
 import { useToast } from '../../context/context-defs'
-import { LANDLORD_NAV_ITEMS } from './landlord-nav'
 
 export function AddSpacePage() {
   const { showToast } = useToast()
@@ -57,7 +55,8 @@ export function AddSpacePage() {
   }
 
   return (
-    <SidebarLayout title="Inserisci Nuovo Locale Sfitto" navItems={LANDLORD_NAV_ITEMS}>
+    <>
+      <h1 className="h3 fw-bold mb-4">Inserisci Nuovo Locale Sfitto</h1>
       <div className="tv-card p-4 p-md-5" style={{ maxWidth: 820 }}>
         <form onSubmit={handleSubmit}>
           <div className="mb-3">
@@ -188,6 +187,6 @@ export function AddSpacePage() {
           </div>
         </form>
       </div>
-    </SidebarLayout>
+    </>
   )
 }

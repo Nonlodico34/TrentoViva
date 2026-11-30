@@ -52,6 +52,14 @@ function RecenterHelper({ center }: { center: [number, number] }) {
 }
 
 export function TrentoMap({ items, onSelect, center = TRENTO_CENTER, zoom = 14 }: TrentoMapProps) {
+  const validItems = items.filter(
+    (item) =>
+      item?.data != null &&
+      typeof item.data.id === 'number' &&
+      Number.isFinite(item.data.latitude) &&
+      Number.isFinite(item.data.longitude),
+  )
+
   return (
     <MapContainer
       center={center}
@@ -65,7 +73,7 @@ export function TrentoMap({ items, onSelect, center = TRENTO_CENTER, zoom = 14 }
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
         url={TILE_URL}
       />
-      {items.map((item) => (
+      {validItems.map((item) => (
         <Marker
           key={`${item.kind}-${item.data.id}`}
           position={[item.data.latitude, item.data.longitude]}

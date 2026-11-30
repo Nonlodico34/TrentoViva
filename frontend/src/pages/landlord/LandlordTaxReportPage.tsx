@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { analyticsApi } from '../../api/analytics.api'
 import { extractApiError } from '../../api/client'
-import { SidebarLayout } from '../../components/layout/SidebarLayout'
 import { useToast } from '../../context/context-defs'
-import { LANDLORD_NAV_ITEMS } from './landlord-nav'
 
 export function LandlordTaxReportPage() {
   const { showToast } = useToast()
@@ -29,7 +27,8 @@ export function LandlordTaxReportPage() {
   }
 
   return (
-    <SidebarLayout title="Report Fiscale per Incentivi Comunali" navItems={LANDLORD_NAV_ITEMS}>
+    <>
+      <h1 className="h3 fw-bold mb-4">Report Fiscale per Incentivi Comunali</h1>
       <div className="tv-card p-4 p-md-5" style={{ maxWidth: 680 }}>
         <div className="d-flex align-items-center gap-3 mb-3">
           <div className="rounded-3 bg-primary-subtle text-primary p-3">
@@ -75,6 +74,6 @@ export function LandlordTaxReportPage() {
           </div>
         </div>
       </div>
-    </SidebarLayout>
+    </>
   )
 }

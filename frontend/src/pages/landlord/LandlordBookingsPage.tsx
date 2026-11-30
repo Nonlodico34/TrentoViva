@@ -4,9 +4,7 @@ import { extractApiError } from '../../api/client'
 import { reviewsApi } from '../../api/reviews.api'
 import type { BookingResponse } from '../../api/types'
 import { BookingStatusBadge } from '../../components/common/StatusBadge'
-import { SidebarLayout } from '../../components/layout/SidebarLayout'
 import { useToast } from '../../context/context-defs'
-import { LANDLORD_NAV_ITEMS } from './landlord-nav'
 
 export function LandlordBookingsPage() {
   const { showToast } = useToast()
@@ -63,7 +61,8 @@ export function LandlordBookingsPage() {
   }
 
   return (
-    <SidebarLayout title="Prenotazioni Ricevute" navItems={LANDLORD_NAV_ITEMS}>
+    <>
+      <h1 className="h3 fw-bold mb-4">Prenotazioni Ricevute</h1>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -167,6 +166,6 @@ export function LandlordBookingsPage() {
           ))}
         </div>
       )}
-    </SidebarLayout>
+    </>
   )
 }

@@ -6,7 +6,6 @@ import { spacesApi } from '../../api/spaces.api'
 import type { BookingResponse, SpaceResponse } from '../../api/types'
 import { ConfirmModal } from '../../components/common/ConfirmModal'
 import { BookingStatusBadge } from '../../components/common/StatusBadge'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 import { useToast } from '../../context/context-defs'
 
 export function CreatorBookingsPage() {
@@ -78,7 +77,7 @@ export function CreatorBookingsPage() {
   }
 
   return (
-    <StandardLayout>
+    <>
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
           <h1 className="h3 fw-bold mb-1">Le mie Prenotazioni Flash</h1>
@@ -203,6 +202,6 @@ export function CreatorBookingsPage() {
         onConfirm={handleConfirmCancel}
         onCancel={() => setCancelTarget(null)}
       />
-    </StandardLayout>
+    </>
   )
 }

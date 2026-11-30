@@ -4,9 +4,7 @@ import { bookingsApi } from '../../api/bookings.api'
 import { spacesApi } from '../../api/spaces.api'
 import type { BookingResponse, SpaceResponse } from '../../api/types'
 import { BookingStatusBadge, SpaceStatusBadge } from '../../components/common/StatusBadge'
-import { SidebarLayout } from '../../components/layout/SidebarLayout'
 import { useAuth } from '../../context/context-defs'
-import { LANDLORD_NAV_ITEMS } from './landlord-nav'
 
 export function LandlordDashboardPage() {
   const { user } = useAuth()
@@ -32,15 +30,13 @@ export function LandlordDashboardPage() {
   const netRevenue = confirmedBookings.reduce((sum, b) => sum + b.landlordNetPayout, 0)
 
   return (
-    <SidebarLayout
-      title="Dashboard Proprietario"
-      navItems={LANDLORD_NAV_ITEMS}
-      headerRight={
+    <>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <h1 className="h3 fw-bold mb-0">Dashboard Proprietario</h1>
         <Link to="/landlord/spaces/new" className="btn btn-primary btn-sm">
           <i className="bi bi-plus-lg me-1" /> Aggiungi Locale
         </Link>
-      }
-    >
+      </div>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -140,6 +136,6 @@ export function LandlordDashboardPage() {
           </div>
         </>
       )}
-    </SidebarLayout>
+    </>
   )
 }

@@ -1,18 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NavLink } from 'react-router-dom'
 import { eventsApi } from '../../api/events.api'
 import { spacesApi } from '../../api/spaces.api'
 import type { EventResponse, SpaceResponse } from '../../api/types'
-import { AppNavbar } from '../../components/layout/AppNavbar'
 import { MapPreviewCard } from '../../components/map/MapPreviewCard'
 import { TrentoMap, type MapPinItem } from '../../components/map/TrentoMap'
-import { useAuth } from '../../context/context-defs'
 
 type QuickFilter = 'ALL' | 'POPUP_SHOP' | 'EVENTS' | 'SPACES'
 
 export function ExploreMapPage() {
-  const { isAuthenticated } = useAuth()
-
   const [events, setEvents] = useState<EventResponse[]>([])
   const [spaces, setSpaces] = useState<SpaceResponse[]>([])
   const [loading, setLoading] = useState(true)
@@ -82,126 +77,101 @@ export function ExploreMapPage() {
   }, [events, spaces, filter, query])
 
   return (
-    <div className="min-vh-100 d-flex flex-column">
-      <AppNavbar />
-
-      <div className="tv-map-shell flex-grow-1">
-        <div className="tv-map-overlay-top">
-          <div className="input-group shadow rounded-pill bg-white overflow-hidden mb-2 px-2 py-1">
-            <span className="input-group-text bg-transparent border-0 text-secondary">
-              <i className="bi bi-search" />
-            </span>
-            <input
-              type="text"
-              className="form-control border-0 shadow-none"
-              placeholder="Cerca a Trento (via, evento, pop-up, locale sfitto)..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button
-                type="button"
-                className="btn btn-link text-secondary text-decoration-none"
-                onClick={() => setQuery('')}
-              >
-                <i className="bi bi-x-lg" />
-              </button>
-            )}
-          </div>
-
-          <div className="d-flex gap-2 overflow-auto pb-1">
+    <div className="tv-map-shell">
+      <div className="tv-map-overlay-top">
+        <div className="input-group shadow rounded-pill bg-white overflow-hidden mb-2 px-2 py-1">
+          <span className="input-group-text bg-transparent border-0 text-secondary">
+            <i className="bi bi-search" />
+          </span>
+          <input
+            type="text"
+            className="form-control border-0 shadow-none"
+            placeholder="Cerca a Trento (via, evento, pop-up, locale sfitto)..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
             <button
               type="button"
-              className={`tv-pill-filter btn-sm ${filter === 'ALL' ? 'active' : ''}`}
-              onClick={() => {
-                setFilter('ALL')
-                setSelectedPin(null)
-              }}
+              className="btn btn-link text-secondary text-decoration-none"
+              onClick={() => setQuery('')}
             >
-              Tutti ({events.length + spaces.length})
+              <i className="bi bi-x-lg" />
             </button>
-            <button
-              type="button"
-              className={`tv-pill-filter btn-sm ${filter === 'POPUP_SHOP' ? 'active' : ''}`}
-              onClick={() => {
-                setFilter('POPUP_SHOP')
-                setSelectedPin(null)
-              }}
-            >
-              Pop-up Store
-            </button>
-            <button
-              type="button"
-              className={`tv-pill-filter btn-sm ${filter === 'EVENTS' ? 'active' : ''}`}
-              onClick={() => {
-                setFilter('EVENTS')
-                setSelectedPin(null)
-              }}
-            >
-              Eventi
-            </button>
-            <button
-              type="button"
-              className={`tv-pill-filter btn-sm ${filter === 'SPACES' ? 'active' : ''}`}
-              onClick={() => {
-                setFilter('SPACES')
-                setSelectedPin(null)
-              }}
-            >
-              Locali sfitti ({spaces.length})
-            </button>
-            <button
-              type="button"
-              className={`tv-pill-filter btn-sm ${onlyToday ? 'active' : ''}`}
-              onClick={() => setOnlyToday((prev) => !prev)}
-            >
-              <i className="bi bi-calendar-event me-1" /> Oggi
-            </button>
-          </div>
+          )}
         </div>
 
-        {loading ? (
-          <div className="h-100 d-flex justify-content-center align-items-center">
-            <div className="spinner-border text-primary" role="status" />
-          </div>
-        ) : (
-          <TrentoMap items={mapItems} onSelect={setSelectedPin} />
-        )}
-
-        {!loading && mapItems.length === 0 && (
-          <div className="tv-card p-3 tv-map-preview-card text-center">
-            <p className="fw-semibold mb-1">Nessun risultato trovato</p>
-            <p className="text-secondary small mb-0">
-              Prova a modificare i filtri o la chiave di ricerca su Trento.
-            </p>
-          </div>
-        )}
-
-        {selectedPin && (
-          <MapPreviewCard item={selectedPin} onClose={() => setSelectedPin(null)} />
-        )}
+        <div className="d-flex gap-2 overflow-auto pb-1">
+          <button
+            type="button"
+            className={`tv-pill-filter btn-sm ${filter === 'ALL' ? 'active' : ''}`}
+            onClick={() => {
+              setFilter('ALL')
+              setSelectedPin(null)
+            }}
+          >
+            Tutti ({events.length + spaces.length})
+          </button>
+          <button
+            type="button"
+            className={`tv-pill-filter btn-sm ${filter === 'POPUP_SHOP' ? 'active' : ''}`}
+            onClick={() => {
+              setFilter('POPUP_SHOP')
+              setSelectedPin(null)
+            }}
+          >
+            Pop-up Store
+          </button>
+          <button
+            type="button"
+            className={`tv-pill-filter btn-sm ${filter === 'EVENTS' ? 'active' : ''}`}
+            onClick={() => {
+              setFilter('EVENTS')
+              setSelectedPin(null)
+            }}
+          >
+            Eventi
+          </button>
+          <button
+            type="button"
+            className={`tv-pill-filter btn-sm ${filter === 'SPACES' ? 'active' : ''}`}
+            onClick={() => {
+              setFilter('SPACES')
+              setSelectedPin(null)
+            }}
+          >
+            Locali sfitti ({spaces.length})
+          </button>
+          <button
+            type="button"
+            className={`tv-pill-filter btn-sm ${onlyToday ? 'active' : ''}`}
+            onClick={() => setOnlyToday((prev) => !prev)}
+          >
+            <i className="bi bi-calendar-event me-1" /> Oggi
+          </button>
+        </div>
       </div>
 
-      <nav className="tv-mobile-bottom-nav d-lg-none">
-        <div className="container d-flex justify-content-around">
-          <NavLink className="nav-link" to="/">
-            <i className="bi bi-map fs-5" />
-            <span>Mappa</span>
-          </NavLink>
-          <NavLink className="nav-link" to="/explore">
-            <i className="bi bi-search fs-5" />
-            <span>Cerca</span>
-          </NavLink>
-          <NavLink className="nav-link" to={isAuthenticated ? '/saved' : '/login'}>
-            <i className="bi bi-heart fs-5" />
-            <span>Salvati</span>
-          </NavLink>
-          <NavLink className="nav-link" to={isAuthenticated ? '/profile' : '/login'}>
-            <i className="bi bi-person fs-5" />
-            <span>Profilo</span>
-          </NavLink>
+      {loading ? (
+        <div className="h-100 d-flex justify-content-center align-items-center">
+          <div className="spinner-border text-primary" role="status" />
         </div>
-      </nav>
+      ) : (
+        <TrentoMap items={mapItems} onSelect={setSelectedPin} />
+      )}
+
+      {!loading && mapItems.length === 0 && (
+        <div className="tv-card p-3 tv-map-preview-card text-center">
+          <p className="fw-semibold mb-1">Nessun risultato trovato</p>
+          <p className="text-secondary small mb-0">
+            Prova a modificare i filtri o la chiave di ricerca su Trento.
+          </p>
+        </div>
+      )}
+
+      {selectedPin && (
+        <MapPreviewCard item={selectedPin} onClose={() => setSelectedPin(null)} />
+      )}
     </div>
   )
 }

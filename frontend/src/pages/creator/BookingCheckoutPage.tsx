@@ -6,7 +6,6 @@ import { paymentsApi } from '../../api/payments.api'
 import { spacesApi } from '../../api/spaces.api'
 import type { BookingResponse, SpaceResponse } from '../../api/types'
 import { BookingStatusBadge } from '../../components/common/StatusBadge'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 import { useToast } from '../../context/context-defs'
 
 export function BookingCheckoutPage() {
@@ -103,7 +102,7 @@ export function BookingCheckoutPage() {
   )
 
   return (
-    <StandardLayout>
+    <>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -281,6 +280,6 @@ export function BookingCheckoutPage() {
           </div>
         </div>
       )}
-    </StandardLayout>
+    </>
   )
 }

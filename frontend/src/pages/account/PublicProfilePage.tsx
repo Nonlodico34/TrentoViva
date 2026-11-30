@@ -5,7 +5,6 @@ import { extractApiError } from '../../api/client'
 import { reviewsApi } from '../../api/reviews.api'
 import type { PublicUserProfile, ReviewResponse } from '../../api/types'
 import { StarRating } from '../../components/common/StarRating'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 import { useToast } from '../../context/context-defs'
 
 export function PublicProfilePage() {
@@ -32,7 +31,7 @@ export function PublicProfilePage() {
   }, [id, showToast])
 
   return (
-    <StandardLayout>
+    <>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -85,6 +84,6 @@ export function PublicProfilePage() {
           </div>
         </div>
       )}
-    </StandardLayout>
+    </>
   )
 }

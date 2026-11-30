@@ -1,6 +1,14 @@
+.tv-topbar {
+  min-height: 58px;
+  z-index: 1030;
+}
+
 .tv-sidebar {
   width: 260px;
-  min-height: 100vh;
+  position: sticky;
+  top: 58px;
+  height: calc(100vh - 58px);
+  overflow-y: auto;
   background-color: $primary;
   color: #ffffff;
   flex-shrink: 0;
@@ -21,9 +29,43 @@
     }
 
     &.active {
-      background-color: rgba(255, 255, 255, 0.2);
+      background-color: rgba(255, 255, 255, 0.22);
       color: #ffffff;
       font-weight: 600;
+    }
+  }
+}
+
+.tv-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 1040;
+}
+
+.tv-mobile-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(300px, 84vw);
+  background-color: $primary;
+  color: #ffffff;
+  z-index: 1050;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+
+  .nav-link {
+    color: rgba(255, 255, 255, 0.85);
+    border-radius: 0.65rem;
+    padding: 0.55rem 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+
+    &:hover,
+    &.active {
+      background-color: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
     }
   }
 }

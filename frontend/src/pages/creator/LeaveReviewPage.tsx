@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { extractApiError } from '../../api/client'
 import { reviewsApi } from '../../api/reviews.api'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 import { useAuth, useToast } from '../../context/context-defs'
 
 export function LeaveReviewPage() {
@@ -36,7 +35,7 @@ export function LeaveReviewPage() {
   }
 
   return (
-    <StandardLayout>
+    <>
       <div className="row justify-content-center">
         <div className="col-lg-6">
           <div className="tv-card p-4 p-md-5">
@@ -96,6 +95,6 @@ export function LeaveReviewPage() {
           </div>
         </div>
       </div>
-    </StandardLayout>
+    </>
   )
 }

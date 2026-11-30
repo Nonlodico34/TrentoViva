@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { eventsApi } from '../../api/events.api'
 import type { EventResponse } from '../../api/types'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 
 export function SavedEventsPage() {
   const [recommended, setRecommended] = useState<EventResponse[]>([])
@@ -22,7 +21,7 @@ export function SavedEventsPage() {
   }, [])
 
   return (
-    <StandardLayout>
+    <>
       <div className="mb-4">
         <h1 className="h3 fw-bold mb-1">Consigliati per Te & Esplorazione</h1>
         <p className="text-secondary mb-0">
@@ -78,6 +77,6 @@ export function SavedEventsPage() {
           </div>
         </>
       )}
-    </StandardLayout>
+    </>
   )
 }

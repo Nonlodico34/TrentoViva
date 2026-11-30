@@ -4,7 +4,6 @@ import { authApi } from '../../api/auth.api'
 import { extractApiError } from '../../api/client'
 import type { UserRole } from '../../api/types'
 import { ConfirmModal } from '../../components/common/ConfirmModal'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 import { useAuth, useToast } from '../../context/context-defs'
 
 export function AccountSettingsPage() {
@@ -89,7 +88,7 @@ export function AccountSettingsPage() {
   }
 
   return (
-    <StandardLayout>
+    <>
       <div className="row justify-content-center">
         <div className="col-lg-8">
           {/* Role Extension Card */}
@@ -296,6 +295,6 @@ export function AccountSettingsPage() {
         onConfirm={handleConfirmGdprDelete}
         onCancel={() => setShowGdprModal(false)}
       />
-    </StandardLayout>
+    </>
   )
 }

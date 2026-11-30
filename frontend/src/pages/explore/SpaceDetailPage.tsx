@@ -7,7 +7,6 @@ import { spacesApi } from '../../api/spaces.api'
 import type { BookingQuoteResponse, ReviewResponse, SpaceResponse } from '../../api/types'
 import { StarRating } from '../../components/common/StarRating'
 import { SpaceStatusBadge } from '../../components/common/StatusBadge'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 import { useAuth, useToast } from '../../context/context-defs'
 
 export function SpaceDetailPage() {
@@ -110,7 +109,7 @@ export function SpaceDetailPage() {
   const docs = space?.media?.filter((m) => m.mediaType === 'FLOORPLAN_DOC') ?? []
 
   return (
-    <StandardLayout>
+    <>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -331,6 +330,6 @@ export function SpaceDetailPage() {
           </div>
         </div>
       )}
-    </StandardLayout>
+    </>
   )
 }

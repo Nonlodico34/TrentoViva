@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom'
 import { extractApiError } from '../../api/client'
 import { eventsApi } from '../../api/events.api'
 import type { EventResponse } from '../../api/types'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 import { useAuth, useToast } from '../../context/context-defs'
 
 export function EventDetailPage() {
@@ -42,7 +41,7 @@ export function EventDetailPage() {
   }
 
   return (
-    <StandardLayout>
+    <>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -106,6 +105,6 @@ export function EventDetailPage() {
           </div>
         </div>
       )}
-    </StandardLayout>
+    </>
   )
 }

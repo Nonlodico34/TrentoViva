@@ -5,9 +5,7 @@ import { spacesApi } from '../../api/spaces.api'
 import type { SpaceResponse } from '../../api/types'
 import { ConfirmModal } from '../../components/common/ConfirmModal'
 import { SpaceStatusBadge } from '../../components/common/StatusBadge'
-import { SidebarLayout } from '../../components/layout/SidebarLayout'
 import { useAuth, useToast } from '../../context/context-defs'
-import { LANDLORD_NAV_ITEMS } from './landlord-nav'
 
 export function LandlordSpacesPage() {
   const { user } = useAuth()
@@ -44,15 +42,13 @@ export function LandlordSpacesPage() {
   }
 
   return (
-    <SidebarLayout
-      title="I miei Locali"
-      navItems={LANDLORD_NAV_ITEMS}
-      headerRight={
+    <>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <h1 className="h3 fw-bold mb-0">I miei Locali</h1>
         <Link to="/landlord/spaces/new" className="btn btn-primary btn-sm">
           <i className="bi bi-plus-lg me-1" /> Nuovo Locale
         </Link>
-      }
-    >
+      </div>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -129,6 +125,6 @@ export function LandlordSpacesPage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />
-    </SidebarLayout>
+    </>
   )
 }

@@ -9,7 +9,7 @@ export interface EventSearchFilters {
 export const eventsApi = {
   async listActiveEvents(filters?: EventSearchFilters): Promise<EventResponse[]> {
     const { data } = await apiClient.get<EventResponse[]>('/events', { params: filters })
-    return data
+    return Array.isArray(data) ? data : []
   },
 
   async getEventById(id: number): Promise<EventResponse> {
@@ -19,7 +19,7 @@ export const eventsApi = {
 
   async getRecommendedEvents(): Promise<EventResponse[]> {
     const { data } = await apiClient.get<EventResponse[]>('/events/recommended')
-    return data
+    return Array.isArray(data) ? data : []
   },
 
   async createEvent(payload: EventRequest): Promise<EventResponse> {

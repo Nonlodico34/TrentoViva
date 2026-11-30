@@ -2,13 +2,7 @@ import { useEffect, useState } from 'react'
 import { analyticsApi } from '../../api/analytics.api'
 import { extractApiError } from '../../api/client'
 import type { HeatmapPoint, MunicipalityDashboardResponse } from '../../api/types'
-import { SidebarLayout, type SidebarNavItem } from '../../components/layout/SidebarLayout'
 import { useToast } from '../../context/context-defs'
-
-const MUNICIPALITY_NAV_ITEMS: SidebarNavItem[] = [
-  { to: '/municipality/dashboard', icon: 'bi-bar-chart-line', label: 'Cruscotto Statistico' },
-  { to: '/profile', icon: 'bi-person', label: 'Profilo Istituzionale' },
-]
 
 export function MunicipalityDashboardPage() {
   const { showToast } = useToast()
@@ -74,10 +68,9 @@ export function MunicipalityDashboardPage() {
     : 1
 
   return (
-    <SidebarLayout
-      title="Osservatorio Rigenerazione — Comune di Trento"
-      navItems={MUNICIPALITY_NAV_ITEMS}
-      headerRight={
+    <>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <h1 className="h3 fw-bold mb-0">Osservatorio Rigenerazione — Comune di Trento</h1>
         <button
           type="button"
           className="btn btn-primary btn-sm"
@@ -87,8 +80,7 @@ export function MunicipalityDashboardPage() {
           <i className="bi bi-filetype-csv me-1" />
           {exporting ? 'Esportazione...' : 'Esporta CSV'}
         </button>
-      }
-    >
+      </div>
       <div className="tv-card p-3 mb-4">
         <div className="row g-2 align-items-end">
           <div className="col-md-4">
@@ -226,6 +218,6 @@ export function MunicipalityDashboardPage() {
           </div>
         </>
       )}
-    </SidebarLayout>
+    </>
   )
 }

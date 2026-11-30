@@ -3,9 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { extractApiError } from '../../api/client'
 import { spacesApi } from '../../api/spaces.api'
 import type { SpaceCategory } from '../../api/types'
-import { SidebarLayout } from '../../components/layout/SidebarLayout'
 import { useToast } from '../../context/context-defs'
-import { LANDLORD_NAV_ITEMS } from './landlord-nav'
 
 export function EditSpacePage() {
   const { id } = useParams<{ id: string }>()
@@ -70,7 +68,8 @@ export function EditSpacePage() {
   }
 
   return (
-    <SidebarLayout title="Modifica Locale" navItems={LANDLORD_NAV_ITEMS}>
+    <>
+      <h1 className="h3 fw-bold mb-4">Modifica Locale</h1>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -166,6 +165,6 @@ export function EditSpacePage() {
           </form>
         </div>
       )}
-    </SidebarLayout>
+    </>
   )
 }

@@ -13,7 +13,7 @@ export interface SpaceSearchFilters {
 export const spacesApi = {
   async listPublicSpaces(filters?: SpaceSearchFilters): Promise<SpaceResponse[]> {
     const { data } = await apiClient.get<SpaceResponse[]>('/spaces', { params: filters })
-    return data
+    return Array.isArray(data) ? data : []
   },
 
   async getSpaceById(id: number): Promise<SpaceResponse> {

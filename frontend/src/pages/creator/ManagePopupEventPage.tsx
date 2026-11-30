@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { extractApiError } from '../../api/client'
 import { eventsApi } from '../../api/events.api'
 import type { EventCategory, EventResponse } from '../../api/types'
-import { StandardLayout } from '../../components/layout/StandardLayout'
 import { useToast } from '../../context/context-defs'
 
 export function ManagePopupEventPage() {
@@ -70,7 +69,7 @@ export function ManagePopupEventPage() {
   }
 
   return (
-    <StandardLayout>
+    <>
       <div className="row justify-content-center">
         <div className="col-lg-8">
           <div className="d-flex justify-content-between align-items-center mb-3">
@@ -166,6 +165,6 @@ export function ManagePopupEventPage() {
           )}
         </div>
       </div>
-    </StandardLayout>
+    </>
   )
 }

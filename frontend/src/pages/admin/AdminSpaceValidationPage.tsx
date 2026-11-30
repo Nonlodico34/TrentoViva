@@ -2,13 +2,7 @@ import { useEffect, useState } from 'react'
 import { adminApi } from '../../api/admin.api'
 import { extractApiError } from '../../api/client'
 import type { SpaceResponse } from '../../api/types'
-import { SidebarLayout, type SidebarNavItem } from '../../components/layout/SidebarLayout'
 import { useToast } from '../../context/context-defs'
-
-const ADMIN_NAV_ITEMS: SidebarNavItem[] = [
-  { to: '/admin/validation', icon: 'bi-shield-check', label: 'Validazione Locali' },
-  { to: '/profile', icon: 'bi-person', label: 'Profilo' },
-]
 
 export function AdminSpaceValidationPage() {
   const { showToast } = useToast()
@@ -59,7 +53,8 @@ export function AdminSpaceValidationPage() {
   }
 
   return (
-    <SidebarLayout title="Coda Validazione Locali" navItems={ADMIN_NAV_ITEMS}>
+    <>
+      <h1 className="h3 fw-bold mb-4">Coda Validazione Locali</h1>
       {loading ? (
         <div className="text-center py-5">
           <div className="spinner-border text-primary" />
@@ -177,6 +172,6 @@ export function AdminSpaceValidationPage() {
           })}
         </div>
       )}
-    </SidebarLayout>
+    </>
   )
 }
