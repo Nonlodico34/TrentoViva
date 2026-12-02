@@ -690,7 +690,7 @@ paths:
   /api/spaces/{id}/media:
     post:
       tags: [Spaces]
-      summary: Upload photos (max 5, 2MB limit) and floorplan documents
+      summary: Upload photos (max 10, 10MB limit) and floorplan documents (max 10, 10MB limit)
       security:
         - bearerAuth: []
       parameters:
@@ -716,6 +716,27 @@ paths:
       responses:
         '201':
           description: Media uploaded
+
+  /api/spaces/{id}/media/{mediaId}:
+    delete:
+      tags: [Spaces]
+      summary: Delete a photo or floorplan document from a space (Landlord)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Media deleted
 
   /api/admin/spaces/pending:
     get:

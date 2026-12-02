@@ -19,7 +19,8 @@ export function AddSpacePage() {
   const [description, setDescription] = useState('')
   const [latitude, setLatitude] = useState('46.0679')
   const [longitude, setLongitude] = useState('11.1211')
-  const [stagedFiles, setStagedFiles] = useState<StagedMediaFile[]>([])
+  const [stagedPhotos, setStagedPhotos] = useState<StagedMediaFile[]>([])
+  const [stagedFloorplans, setStagedFloorplans] = useState<StagedMediaFile[]>([])
   const [submitting, setSubmitting] = useState(false)
 
   const handleSubmit = async (e: FormEvent) => {
@@ -38,7 +39,7 @@ export function AddSpacePage() {
         longitude: Number(longitude),
       })
 
-      for (const item of stagedFiles) {
+      for (const item of [...stagedPhotos, ...stagedFloorplans]) {
         await spacesApi.uploadMedia(created.id, item.file, item.mediaType)
       }
 
@@ -172,10 +173,25 @@ export function AddSpacePage() {
           </div>
 
           <div className="mb-4">
-            <label className="form-label fw-medium">Foto e Planimetrie</label>
+            <label className="form-label fw-semibold d-flex align-items-center gap-2">
+              <i className="bi bi-camera text-primary" /> Galleria Fotografica
+            </label>
             <MediaDropzone
-              files={stagedFiles}
-              onChange={setStagedFiles}
+              mode="PHOTO"
+              files={stagedPhotos}
+              onChange={setStagedPhotos}
+              onError={(msg) => showToast(msg, 'warning')}
+            />
+          </div>
+
+          <div className="mb-4">
+            <label className="form-label fw-semibold d-flex align-items-center gap-2">
+              <i className="bi bi-file-earmark-ruled text-secondary" /> Planimetrie e Documentazione Tecnica
+            </label>
+            <MediaDropzone
+              mode="FLOORPLAN_DOC"
+              files={stagedFloorplans}
+              onChange={setStagedFloorplans}
               onError={(msg) => showToast(msg, 'warning')}
             />
           </div>

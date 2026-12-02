@@ -22,8 +22,9 @@ import java.util.UUID;
 @Service
 public class SpaceService {
 
-    private static final int MAX_PHOTOS_PER_SPACE = 5;
-    private static final long MAX_FILE_SIZE_BYTES = 2L * 1024 * 1024;
+    private static final int MAX_PHOTOS_PER_SPACE = 10;
+    private static final int MAX_FLOORPLANS_PER_SPACE = 10;
+    private static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
     private static final Set<String> ALLOWED_PHOTO_EXTS = Set.of(".jpg", ".jpeg", ".png", ".webp");
     private static final Set<String> ALLOWED_PHOTO_MIMES = Set.of("image/jpeg", "image/png", "image/webp");
     private static final Set<String> ALLOWED_DOC_EXTS = Set.of(".pdf");
@@ -139,11 +140,15 @@ public class SpaceService {
         }
 
         if (file.getSize() > MAX_FILE_SIZE_BYTES) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "FILE_TOO_LARGE", "Maximum file size is 2MB");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "FILE_TOO_LARGE", "Maximum file size is 10MB");
         }
 
         if (mediaType == MediaType.PHOTO && spaceRepository.countMediaBySpaceAndType(spaceId, MediaType.PHOTO) >= MAX_PHOTOS_PER_SPACE) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "MAX_PHOTOS_EXCEEDED", "Maximum 5 photos allowed per space");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MAX_PHOTOS_EXCEEDED", "Maximum 10 photos allowed per space");
+        }
+
+        if (mediaType == MediaType.FLOORPLAN_DOC && spaceRepository.countMediaBySpaceAndType(spaceId, MediaType.FLOORPLAN_DOC) >= MAX_FLOORPLANS_PER_SPACE) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MAX_FLOORPLANS_EXCEEDED", "Maximum 10 floorplan documents allowed per space");
         }
 
         String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "file";
@@ -158,9 +163,9 @@ public class SpaceService {
             if (!ALLOWED_PHOTO_EXTS.contains(ext) || !ALLOWED_PHOTO_MIMES.contains(contentType)) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILE_TYPE", "Photos must be JPG, JPEG, PNG, or WEBP");
             }
-        } else if (mediaType == MediaType.DOCUMENT) {
+        } else if (mediaType == MediaType.FLOORPLAN_DOC) {
             if (!ALLOWED_DOC_EXTS.contains(ext) || !ALLOWED_DOC_MIMES.contains(contentType)) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILE_TYPE", "Documents must be PDF");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILE_TYPE", "Floorplan documents must be PDF");
             }
         }
 
@@ -182,6 +187,36 @@ public class SpaceService {
 
         SpaceMedia saved = spaceRepository.saveMedia(media);
         return new SpaceMediaResponse(saved.getId(), saved.getMediaType(), saved.getFileUrl());
+    }
+
+    public void deleteMedia(Long spaceId, Long mediaId, Long landlordId) {
+        Space space = spaceRepository.findById(spaceId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SPACE_NOT_FOUND", "Space not found"));
+
+        if (!space.getLandlordId().equals(landlordId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You can only delete media from your own spaces");
+        }
+
+        SpaceMedia media = spaceRepository.findMediaById(mediaId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MEDIA_NOT_FOUND", "Media not found"));
+
+        if (!media.getSpaceId().equals(spaceId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MEDIA_MISMATCH", "Media does not belong to this space");
+        }
+
+        spaceRepository.deleteMediaById(mediaId);
+
+        String fileUrl = media.getFileUrl();
+        if (fileUrl != null && fileUrl.startsWith("/uploads/")) {
+            String relativePath = fileUrl.substring("/uploads/".length());
+            Path filePath = uploadRoot.resolve(relativePath).normalize();
+            if (filePath.startsWith(uploadRoot)) {
+                try {
+                    Files.deleteIfExists(filePath);
+                } catch (IOException ignored) {
+                }
+            }
+        }
     }
 
     public List<SpaceResponse> listPendingSpaces() {

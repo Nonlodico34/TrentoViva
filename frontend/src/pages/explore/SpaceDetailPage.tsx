@@ -18,6 +18,7 @@ export function SpaceDetailPage() {
   const [space, setSpace] = useState<SpaceResponse | null>(null)
   const [reviews, setReviews] = useState<ReviewResponse[]>([])
   const [loading, setLoading] = useState(true)
+  const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0)
 
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -106,6 +107,7 @@ export function SpaceDetailPage() {
   }
 
   const photos = space?.media?.filter((m) => m.mediaType === 'PHOTO') ?? []
+  const activePhoto = photos[selectedPhotoIdx] ?? photos[0]
   const docs = space?.media?.filter((m) => m.mediaType === 'FLOORPLAN_DOC') ?? []
 
   return (
@@ -124,9 +126,9 @@ export function SpaceDetailPage() {
                 className="bg-light d-flex align-items-center justify-content-center"
                 style={{ height: 340 }}
               >
-                {photos.length > 0 ? (
+                {activePhoto ? (
                   <img
-                    src={photos[0].fileUrl}
+                    src={activePhoto.fileUrl}
                     alt={space.title}
                     className="w-100 h-100 object-fit-cover"
                   />
@@ -137,13 +139,16 @@ export function SpaceDetailPage() {
 
               {photos.length > 1 && (
                 <div className="d-flex gap-2 p-3 overflow-auto bg-light">
-                  {photos.map((p) => (
+                  {photos.map((p, idx) => (
                     <img
                       key={p.id}
                       src={p.fileUrl}
-                      alt=""
-                      className="rounded-3 object-fit-cover"
-                      style={{ width: 84, height: 64 }}
+                      alt={`Foto ${idx + 1}`}
+                      onClick={() => setSelectedPhotoIdx(idx)}
+                      className={`rounded-3 object-fit-cover border border-2 ${
+                        idx === selectedPhotoIdx ? 'border-primary' : 'border-transparent opacity-75'
+                      }`}
+                      style={{ width: 84, height: 64, cursor: 'pointer' }}
                     />
                   ))}
                 </div>

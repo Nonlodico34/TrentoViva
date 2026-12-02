@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { MediaType, SpaceCategory, SpaceRequest, SpaceResponse } from './types'
+import type { MediaType, SpaceCategory, SpaceMediaItem, SpaceRequest, SpaceResponse } from './types'
 
 export interface SpaceSearchFilters {
   minArea?: number
@@ -35,12 +35,17 @@ export const spacesApi = {
     await apiClient.delete(`/spaces/${id}`)
   },
 
-  async uploadMedia(spaceId: number, file: File, mediaType: MediaType): Promise<void> {
+  async uploadMedia(spaceId: number, file: File, mediaType: MediaType): Promise<SpaceMediaItem> {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('mediaType', mediaType)
-    await apiClient.post(`/spaces/${spaceId}/media`, formData, {
+    const { data } = await apiClient.post<SpaceMediaItem>(`/spaces/${spaceId}/media`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
+    return data
+  },
+
+  async deleteMedia(spaceId: number, mediaId: number): Promise<void> {
+    await apiClient.delete(`/spaces/${spaceId}/media/${mediaId}`)
   },
 }

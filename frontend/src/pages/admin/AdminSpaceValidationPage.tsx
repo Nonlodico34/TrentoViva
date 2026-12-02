@@ -97,6 +97,24 @@ export function AdminSpaceValidationPage() {
                     </span>
                   </div>
 
+                  {photos.length > 0 && (
+                    <div className="mb-3">
+                      <div className="small fw-semibold text-secondary mb-1">Anteprima fotografie</div>
+                      <div className="d-flex gap-2 overflow-auto pb-1">
+                        {photos.map((p, idx) => (
+                          <a key={p.id} href={p.fileUrl} target="_blank" rel="noreferrer">
+                            <img
+                              src={p.fileUrl}
+                              alt={`Foto ${idx + 1}`}
+                              className="rounded border object-fit-cover"
+                              style={{ width: 72, height: 54 }}
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {docs.length > 0 && (
                     <div className="d-flex flex-wrap gap-2 mb-3">
                       {docs.map((doc, idx) => (
@@ -107,7 +125,7 @@ export function AdminSpaceValidationPage() {
                           rel="noreferrer"
                           className="btn btn-outline-secondary btn-sm"
                         >
-                          <i className="bi bi-file-earmark-pdf me-1" /> Documento #{idx + 1}
+                          <i className="bi bi-file-earmark-pdf me-1" /> Planimetria #{idx + 1}
                         </a>
                       ))}
                     </div>

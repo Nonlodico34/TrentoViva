@@ -87,4 +87,16 @@ public class SpaceController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(spaceService.uploadMedia(id, landlordId, mediaType, file));
     }
+
+    @DeleteMapping("/{id}/media/{mediaId}")
+    @PreAuthorize("hasRole('LANDLORD')")
+    public ResponseEntity<Void> deleteMedia(
+            @PathVariable Long id,
+            @PathVariable Long mediaId,
+            Authentication auth
+    ) {
+        Long landlordId = (Long) auth.getPrincipal();
+        spaceService.deleteMedia(id, mediaId, landlordId);
+        return ResponseEntity.noContent().build();
+    }
 }

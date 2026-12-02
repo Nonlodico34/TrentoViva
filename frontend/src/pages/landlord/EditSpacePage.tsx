@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { extractApiError } from '../../api/client'
 import { spacesApi } from '../../api/spaces.api'
-import type { SpaceCategory } from '../../api/types'
+import type { SpaceCategory, SpaceMediaItem } from '../../api/types'
+import { MediaDropzone, type StagedMediaFile } from '../../components/forms/MediaDropzone'
 import { useToast } from '../../context/context-defs'
 
 export function EditSpacePage() {
@@ -12,6 +13,7 @@ export function EditSpacePage() {
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [deletingMediaId, setDeletingMediaId] = useState<number | null>(null)
 
   const [title, setTitle] = useState('')
   const [address, setAddress] = useState('')
@@ -22,6 +24,10 @@ export function EditSpacePage() {
   const [description, setDescription] = useState('')
   const [latitude, setLatitude] = useState('46.0679')
   const [longitude, setLongitude] = useState('11.1211')
+
+  const [existingMedia, setExistingMedia] = useState<SpaceMediaItem[]>([])
+  const [stagedPhotos, setStagedPhotos] = useState<StagedMediaFile[]>([])
+  const [stagedFloorplans, setStagedFloorplans] = useState<StagedMediaFile[]>([])
 
   useEffect(() => {
     if (!id) return
@@ -37,17 +43,33 @@ export function EditSpacePage() {
         setDescription(sp.description)
         setLatitude(String(sp.latitude))
         setLongitude(String(sp.longitude))
+        setExistingMedia(sp.media ?? [])
       })
       .catch((err) => showToast(extractApiError(err), 'danger'))
       .finally(() => setLoading(false))
   }, [id, showToast])
 
+  const handleDeleteExistingMedia = async (mediaId: number) => {
+    if (!id) return
+    setDeletingMediaId(mediaId)
+    try {
+      await spacesApi.deleteMedia(Number(id), mediaId)
+      setExistingMedia((prev) => prev.filter((m) => m.id !== mediaId))
+      showToast('File rimosso dal locale.', 'info')
+    } catch (err) {
+      showToast(extractApiError(err), 'danger')
+    } finally {
+      setDeletingMediaId(null)
+    }
+  }
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!id) return
+    const spaceId = Number(id)
     setSaving(true)
     try {
-      await spacesApi.updateSpace(Number(id), {
+      await spacesApi.updateSpace(spaceId, {
         title,
         address,
         neighborhood: neighborhood || undefined,
@@ -58,6 +80,11 @@ export function EditSpacePage() {
         latitude: Number(latitude),
         longitude: Number(longitude),
       })
+
+      for (const item of [...stagedPhotos, ...stagedFloorplans]) {
+        await spacesApi.uploadMedia(spaceId, item.file, item.mediaType)
+      }
+
       showToast('Modifiche salvate con successo.', 'success')
       navigate('/landlord/spaces')
     } catch (err) {
@@ -66,6 +93,9 @@ export function EditSpacePage() {
       setSaving(false)
     }
   }
+
+  const existingPhotos = existingMedia.filter((m) => m.mediaType === 'PHOTO')
+  const existingDocs = existingMedia.filter((m) => m.mediaType === 'FLOORPLAN_DOC')
 
   return (
     <>
@@ -159,9 +189,95 @@ export function EditSpacePage() {
               />
             </div>
 
-            <button type="submit" className="btn btn-primary px-4" disabled={saving}>
-              {saving ? 'Salvataggio...' : 'Aggiorna locale'}
-            </button>
+            <div className="mb-4">
+              <label className="form-label fw-semibold d-flex align-items-center gap-2">
+                <i className="bi bi-camera text-primary" /> Galleria Fotografica ({existingPhotos.length + stagedPhotos.length}/10)
+              </label>
+
+              {existingPhotos.length > 0 && (
+                <div className="row g-2 mb-3">
+                  {existingPhotos.map((photo, idx) => (
+                    <div className="col-4 col-md-3" key={photo.id}>
+                      <div className="position-relative border rounded-3 overflow-hidden bg-light">
+                        <img
+                          src={photo.fileUrl}
+                          alt={`Foto ${idx + 1}`}
+                          className="w-100 object-fit-cover"
+                          style={{ height: 96 }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm position-absolute top-0 end-0 m-1 py-0 px-1"
+                          title="Elimina foto"
+                          disabled={deletingMediaId === photo.id}
+                          onClick={() => handleDeleteExistingMedia(photo.id)}
+                        >
+                          <i className="bi bi-trash" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <MediaDropzone
+                mode="PHOTO"
+                existingCount={existingPhotos.length}
+                files={stagedPhotos}
+                onChange={setStagedPhotos}
+                onError={(msg) => showToast(msg, 'warning')}
+              />
+            </div>
+
+            <div className="mb-4">
+              <label className="form-label fw-semibold d-flex align-items-center gap-2">
+                <i className="bi bi-file-earmark-ruled text-secondary" /> Planimetrie e Documentazione Tecnica ({existingDocs.length + stagedFloorplans.length}/10)
+              </label>
+
+              {existingDocs.length > 0 && (
+                <div className="d-flex flex-wrap gap-2 mb-3">
+                  {existingDocs.map((doc, idx) => (
+                    <div
+                      key={doc.id}
+                      className="btn-group btn-group-sm"
+                      role="group"
+                    >
+                      <a
+                        href={doc.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-outline-secondary"
+                      >
+                        <i className="bi bi-file-earmark-pdf text-danger me-1" /> Planimetria #{idx + 1}
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-outline-danger"
+                        title="Elimina planimetria"
+                        disabled={deletingMediaId === doc.id}
+                        onClick={() => handleDeleteExistingMedia(doc.id)}
+                      >
+                        <i className="bi bi-trash" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <MediaDropzone
+                mode="FLOORPLAN_DOC"
+                existingCount={existingDocs.length}
+                files={stagedFloorplans}
+                onChange={setStagedFloorplans}
+                onError={(msg) => showToast(msg, 'warning')}
+              />
+            </div>
+
+            <div className="d-flex justify-content-end">
+              <button type="submit" className="btn btn-primary px-4 fw-semibold" disabled={saving}>
+                {saving ? 'Salvataggio...' : 'Aggiorna locale'}
+              </button>
+            </div>
           </form>
         </div>
       )}

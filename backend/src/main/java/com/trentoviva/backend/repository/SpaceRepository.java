@@ -218,6 +218,15 @@ public class SpaceRepository {
         return media;
     }
 
+    public Optional<SpaceMedia> findMediaById(Long mediaId) {
+        return jdbc.query("SELECT * FROM space_media WHERE id = ?", mediaMapper, mediaId)
+                .stream().findFirst();
+    }
+
+    public void deleteMediaById(Long mediaId) {
+        jdbc.update("DELETE FROM space_media WHERE id = ?", mediaId);
+    }
+
     public List<SpaceMedia> findMediaBySpaceId(Long spaceId) {
         return jdbc.query("SELECT * FROM space_media WHERE space_id = ? ORDER BY id ASC", mediaMapper, spaceId);
     }
